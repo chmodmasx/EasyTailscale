@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/app",
+    "crates/core",
+    "crates/ui",
+    "crates/design-system",
+    "crates/tailscale-client",
+    "crates/authentication",
+    "crates/devices",
+    "crates/file-transfer",
+    "crates/network",
+    "crates/diagnostics",
+    "crates/privileged-helper",
+    "crates/system-integration",
+    "crates/notifications",
+    "crates/configuration",
+]
+
+[workspace.package]
+version = "0.1.0-alpha.0"
+edition = "2024"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"

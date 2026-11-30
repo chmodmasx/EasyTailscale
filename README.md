@@ -16,8 +16,17 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 
 ## Documentation
 
-Architecture, product requirements, research, security boundaries and test strategy live under `docs/`. Each feature must be validated before it is described as available.
+- [Product requirements](docs/product/requirements.md)
+- [Architecture](docs/architecture/overview.md)
+- [Stack decision](docs/architecture/adr/0001-stack.md)
+- [QR and enrollment research](docs/research/tailscale-enrollment.md)
+- [Test strategy](docs/testing/strategy.md)
+- [Roadmap](docs/roadmap.md)
+
+## Development
+
+The workspace currently contains reserved Rust crates and a diagnostic placeholder executable. There is no Iced GUI or functional network adapter yet.
 
 ## Naming and licensing
 
-EasyTailscale is a working name. This project is not affiliated with or endorsed by Tailscale Inc. Tailscale is a registered trademark of its owner. Trademark review and selection of a project license are pending; no release or upstream asset redistribution is authorized by this initial commit.
+EasyTailscale is a working name. This project is not affiliated with or endorsed by Tailscale Inc. Tailscale is a registered trademark of its owner. Trademark review and selection of a project license are pending; no release or upstream asset redistribution is authorized by this initial scaffold.
