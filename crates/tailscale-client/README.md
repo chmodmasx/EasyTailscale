@@ -5,3 +5,5 @@ Initial Linux CLI read-only adapter behind feature `cli`. The command is fixed t
 Dedicated installed-path integration tests are ignored during ordinary local tests and explicitly invoked in the isolated CI container. They exercise the actual fixed-path CLI/daemon chain without administrator privileges in the adapter process. No enrollment or peer inventory is implied.
 
 Separate client_version and versions diagnostics expose only numeric release components and client development/unstable flags. They do not perform update checks, enable operations or determine compatibility. The installed-path integration tests cover both forms; results pending for the new candidate.
+
+The inventory module is an independent read-only observation contract, separate from status and version. It is not wired to the GUI until an enrolled test network is validated. It retains no raw JSON or keys and returns None rather than inventing an inventory for an unidentified scope.

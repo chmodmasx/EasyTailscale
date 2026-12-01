@@ -18,14 +18,14 @@ jobs:
           persist-credentials: false
       - name: Install Rust
         run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
-      - name: Check formatting
-        run: cargo +1.88.0 fmt --all -- --check
       - name: Run core regression
         run: cargo +1.88.0 test --locked --workspace --no-default-features
       - name: Check adapter
         run: cargo +1.88.0 clippy --locked -p easy-tailscale-tailscale-client --features cli --all-targets -- -D warnings
       - name: Adapter contract tests
         run: cargo +1.88.0 test --locked -p easy-tailscale-tailscale-client --features cli
+      - name: Check formatting
+        run: cargo +1.88.0 fmt --all -- --check
       - name: Export candidate lockfile
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
