@@ -1,6 +1,8 @@
 //! Local enrollment workflow. No credentials, URLs, I/O or GUI dependencies.
 
-use easy_tailscale_core::{Availability, BackendError, BackendState, Capability, Profile, Snapshot};
+use easy_tailscale_core::{
+    Availability, BackendError, BackendState, Capability, Profile, Snapshot,
+};
 
 /// Correlation ID scoped to one workflow owner. Do not recreate the owner
 /// while callbacks from an earlier worker can still arrive.
@@ -80,7 +82,11 @@ impl Enrollment {
         if snapshot.state != BackendState::NeedsLogin {
             return Err(StartError::InvalidState(snapshot.state));
         }
-        if snapshot.profile.as_ref().is_some_and(|p| !p.is_identified()) {
+        if snapshot
+            .profile
+            .as_ref()
+            .is_some_and(|p| !p.is_identified())
+        {
             return Err(StartError::UnidentifiedProfile);
         }
 
@@ -163,7 +169,10 @@ impl Enrollment {
         if snapshot.state == BackendState::Running {
             self.phase = match snapshot.identified_profile() {
                 Some(profile)
-                    if active.expected.as_ref().is_some_and(|expected| expected != profile) =>
+                    if active
+                        .expected
+                        .as_ref()
+                        .is_some_and(|expected| expected != profile) =>
                 {
                     Phase::ReviewProfile
                 }
