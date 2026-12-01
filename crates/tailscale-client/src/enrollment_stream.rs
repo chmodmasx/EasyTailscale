@@ -60,10 +60,14 @@ fn event(dto: EventDto) -> Result<EnrollmentEvent, StreamError> {
     }
     match (dto.backend_state.as_deref(), dto.auth_url) {
         (Some("NeedsLogin"), Some(url)) => {
-            let token = url.strip_prefix(AUTH_PREFIX).ok_or(StreamError::Unsupported)?;
+            let token = url
+                .strip_prefix(AUTH_PREFIX)
+                .ok_or(StreamError::Unsupported)?;
             if token.is_empty()
                 || token.len() > 256
-                || !token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+                || !token
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
             {
                 return Err(StreamError::Unsupported);
             }
@@ -108,7 +112,10 @@ impl EnrollmentStream {
         self.pending.extend_from_slice(chunk);
         let mut output = Vec::new();
         loop {
-            let start = self.pending.iter().position(|byte| !byte.is_ascii_whitespace());
+            let start = self
+                .pending
+                .iter()
+                .position(|byte| !byte.is_ascii_whitespace());
             let Some(start) = start else {
                 self.pending.clear();
                 return Ok(output);
@@ -125,7 +132,10 @@ impl EnrollmentStream {
                         return Err(StreamError::Limit);
                     }
                     let next = event(dto)?;
-                    self.terminal = matches!(next, EnrollmentEvent::RunningReported | EnrollmentEvent::CommandError);
+                    self.terminal = matches!(
+                        next,
+                        EnrollmentEvent::RunningReported | EnrollmentEvent::CommandError
+                    );
                     self.events += 1;
                     self.pending.drain(..start + consumed);
                     output.push(next);

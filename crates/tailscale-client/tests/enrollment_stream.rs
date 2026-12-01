@@ -18,7 +18,9 @@ fn every_chunk_boundary_is_supported() {
         let mut events = parser.push(&source.as_bytes()[..split]).unwrap();
         events.extend(parser.push(&source.as_bytes()[split..]).unwrap());
         assert_eq!(events.len(), 3);
-        assert!(matches!(&events[0], EnrollmentEvent::Challenge(value) if value.url().ends_with("synthetic-123")));
+        assert!(
+            matches!(&events[0], EnrollmentEvent::Challenge(value) if value.url().ends_with("synthetic-123"))
+        );
         assert!(matches!(events[1], EnrollmentEvent::ApprovalPending));
         assert!(matches!(events[2], EnrollmentEvent::RunningReported));
         assert!(!format!("{events:?}").contains("synthetic-123"));
@@ -28,7 +30,10 @@ fn every_chunk_boundary_is_supported() {
 
 #[test]
 fn byte_at_a_time_and_replacement_challenges() {
-    let source = format!("{CHALLENGE}{}", CHALLENGE.replace("synthetic-123", "synthetic-456"));
+    let source = format!(
+        "{CHALLENGE}{}",
+        CHALLENGE.replace("synthetic-123", "synthetic-456")
+    );
     let mut parser = EnrollmentStream::default();
     let mut count = 0;
     for byte in source.bytes() {
@@ -52,8 +57,14 @@ fn rejects_nonofficial_or_ambiguous_urls() {
     ] {
         let mut parser = EnrollmentStream::default();
         let data = CHALLENGE.replace("https://login.tailscale.com/a/synthetic-123", url);
-        assert_eq!(parser.push(data.as_bytes()).unwrap_err(), StreamError::Unsupported);
-        assert_eq!(parser.push(RUNNING.as_bytes()).unwrap_err(), StreamError::Closed);
+        assert_eq!(
+            parser.push(data.as_bytes()).unwrap_err(),
+            StreamError::Unsupported
+        );
+        assert_eq!(
+            parser.push(RUNNING.as_bytes()).unwrap_err(),
+            StreamError::Closed
+        );
     }
 }
 
@@ -88,7 +99,10 @@ fn terminal_event_does_not_allow_later_challenge() {
     let mut parser = EnrollmentStream::default();
     assert_eq!(parser.push(RUNNING.as_bytes()).unwrap().len(), 1);
     assert!(parser.push(b" \n").unwrap().is_empty());
-    assert_eq!(parser.push(CHALLENGE.as_bytes()).unwrap_err(), StreamError::Malformed);
+    assert_eq!(
+        parser.push(CHALLENGE.as_bytes()).unwrap_err(),
+        StreamError::Malformed
+    );
 }
 
 #[test]
@@ -102,13 +116,22 @@ fn error_details_are_discarded() {
 #[test]
 fn frame_total_and_event_limits_are_enforced() {
     let mut parser = EnrollmentStream::default();
-    assert_eq!(parser.push(&vec![b' '; 256 * 1024 + 1]).unwrap_err(), StreamError::Limit);
+    assert_eq!(
+        parser.push(&vec![b' '; 256 * 1024 + 1]).unwrap_err(),
+        StreamError::Limit
+    );
     let mut parser = EnrollmentStream::default();
     let large = format!("{{\"QR\":\"{}", "x".repeat(64 * 1024));
-    assert_eq!(parser.push(large.as_bytes()).unwrap_err(), StreamError::Limit);
+    assert_eq!(
+        parser.push(large.as_bytes()).unwrap_err(),
+        StreamError::Limit
+    );
     let mut parser = EnrollmentStream::default();
     for _ in 0..32 {
         assert_eq!(parser.push(APPROVAL.as_bytes()).unwrap().len(), 1);
     }
-    assert_eq!(parser.push(APPROVAL.as_bytes()).unwrap_err(), StreamError::Limit);
+    assert_eq!(
+        parser.push(APPROVAL.as_bytes()).unwrap_err(),
+        StreamError::Limit
+    );
 }
