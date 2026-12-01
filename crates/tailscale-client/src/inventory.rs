@@ -102,18 +102,22 @@ fn peer_map<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<PeerMap
 }
 
 fn valid_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 256
-        && id.bytes().all(|byte| byte.is_ascii_graphic())
+    !id.is_empty() && id.len() <= 256 && id.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
 fn device(dto: DeviceDto) -> Result<ObservedDevice, BackendError> {
-    let id = dto.id.filter(|id| valid_id(id)).ok_or(BackendError::MalformedResponse)?;
+    let id = dto
+        .id
+        .filter(|id| valid_id(id))
+        .ok_or(BackendError::MalformedResponse)?;
     let name = dto
         .host_name
         .map(|name| {
             name.chars()
-                .filter(|c| !c.is_control() && !matches!(*c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+                .filter(|c| {
+                    !c.is_control()
+                        && !matches!(*c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+                })
                 .take(128)
                 .collect::<String>()
         })
@@ -131,7 +135,10 @@ fn device(dto: DeviceDto) -> Result<ObservedDevice, BackendError> {
 /// Only current netmap entries are shown; engine-only and ShareeNode
 /// entries are excluded. Online is reported control-plane presence,
 /// never evidence of a reachable service.
-pub fn decode_inventory(bytes: &[u8], observed_at: u64) -> Result<Option<ObservedNetwork>, BackendError> {
+pub fn decode_inventory(
+    bytes: &[u8],
+    observed_at: u64,
+) -> Result<Option<ObservedNetwork>, BackendError> {
     if bytes.len() > LIMIT || bytes.iter().find(|byte| !byte.is_ascii_whitespace()) != Some(&b'{') {
         return Err(BackendError::MalformedResponse);
     }
@@ -140,10 +147,17 @@ pub fn decode_inventory(bytes: &[u8], observed_at: u64) -> Result<Option<Observe
     if dto.backend_state != "Running" {
         return Ok(None);
     }
-    let Some(tailnet_id) = dto.current_tailnet.and_then(|tailnet| tailnet.id).filter(|id| valid_id(id)) else {
+    let Some(tailnet_id) = dto
+        .current_tailnet
+        .and_then(|tailnet| tailnet.id)
+        .filter(|id| valid_id(id))
+    else {
         return Ok(None);
     };
-    let Some(local) = dto.local.filter(|local| local.in_network_map && local.id.as_deref().is_some_and(valid_id)) else {
+    let Some(local) = dto
+        .local
+        .filter(|local| local.in_network_map && local.id.as_deref().is_some_and(valid_id))
+    else {
         return Ok(None);
     };
     let local = device(local)?;
@@ -174,7 +188,8 @@ impl CliStatus {
     /// Separate read from status/version diagnostics. Do not infer that
     /// multiple CLI responses refer to the same profile or time.
     pub fn inventory(&self) -> Result<Option<ObservedNetwork>, BackendError> {
-        let bytes = crate::command::read_cli(&["status", "--json", "--peers=true"], TIMEOUT, LIMIT)?;
+        let bytes =
+            crate::command::read_cli(&["status", "--json", "--peers=true"], TIMEOUT, LIMIT)?;
         let observed_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| BackendError::Unknown)?
