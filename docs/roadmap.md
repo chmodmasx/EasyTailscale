@@ -4,10 +4,12 @@
 - M1a: dependency-free core state contracts, fake backend, workspace checks and lockfile; no privileges.
 - M1b: minimal native Iced window, design tokens, native QR widget and theme/renderer feasibility; validate keyboard, scaling and accessibility limitations.
 - M2a: official daemon discovery, read-only status adapter, version fixtures and permission UX.
-- M2b: real QR/browser enrollment and safe connect/disconnect on isolated test machines; signed package installation feasibility.
-- M3: persistent connection, explicit disconnect and N-device inventory; restart and failure validation.
+- M2b: real QR/browser enrollment and safe connect/disconnect on isolated test machines; signed package installation feasibility; release-tagged compatibility and Personal-plan onboarding evidence.
+- M3: persistent connection, explicit disconnect and N-device inventory; restart and failure validation; prove an actual connection to an existing authorized test service between machines.
 - M4: tray and desktop notifications; packaging and usability checks.
 - M5: optional file transfer and diagnostic features.
-- Separate research track: scoped temporary access and Headscale. Exact time-limited mode is blocked until upstream capabilities, plan/role constraints, overlapping grants and revocation enforcement are verified. Prefer documented sharing with manual revocation as a distinct later feature; no guest access to the whole tailnet by default.
+- Separate research track: scoped temporary access and Headscale. Exact time-limited mode is blocked until upstream capabilities, plan/role constraints, overlapping grants and revocation enforcement are verified. Prefer documented sharing labeled 'shared until revoked' as a distinct later feature; no guest access to the whole tailnet by default.
 
 License choice and trademark review remain open. Do not release or use upstream logos while these questions remain unresolved.
+
+Proceed with M1a after documentation review; do not block the core on optional features, licensing review (before distribution), Headscale, or precise timed sharing. Feature availability requires tests. No functional implementation added by the second audit.

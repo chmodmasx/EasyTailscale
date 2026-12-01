@@ -27,3 +27,11 @@ Disconnect retains enrollment; sign out expires login; remote device removal is 
 - https://github.com/tailscale/tailscale/issues/20406
 - https://tailscale.com/docs/reference/connection-types
 - https://tailscale.com/docs/reference/troubleshooting/network-configuration/tcp-connection-two-devices
+
+## Additional adapter constraints (2026-12-01)
+
+- Treat local CLI version, daemon version and control-plane identity as separate facts; a version string is not proof of a capability. Probe supported read-only operations first; do not change an existing custom socket or login server. If the host uses nonstandard daemon/service configuration, report it rather than repair automatically.
+- Start with CLI-only status and enrollment; upstream source shows an AuthURL in structured status and up JSON notifications. Validate against a released tag and actual output before implementing either path. The latter is an event stream, not necessarily one JSON document; test partial chunks and multiple objects. Use a typed enrollment session with start/observe/cancel/reconcile, not an indefinite blocking GUI action. LocalAPI remains a separately tested alternative, not a mandatory second implementation.
+- Never write raw status or enrollment stdout to logs: status may contain an active AuthURL. Keep account/profile data scoped to the current snapshot. A completed CLI command alone is insufficient to prove connected state; re-read authoritative status.
+- Distinguish connect/disconnect from service start/stop and package install/uninstall. The latter belong to system-integration, not the networking feature. No admin API credential, OAuth app registration, or externally reachable management interface for MVP.
+- Treat version or capability failures as actionable states. Do not perform an automatic downgrade or daemon upgrade. Consult ADR 0002 for support policy.

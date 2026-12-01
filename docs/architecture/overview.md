@@ -24,3 +24,7 @@ Application preferences may store non-secret local display preferences and stabl
 ## Repository layout
 
 crates/ feature boundaries; docs/ decisions, research, product and testing; assets/ original visual material; locales/ translations; packaging/ distro integration; tests/ cross-crate and VM acceptance scenarios. Reserved directories are represented by README files until implementation exists.
+
+## Compatibility and ownership
+
+See ADR 0002 for version/feature support. System-integration owns discovery and service/package abstractions; tailscale-client owns local daemon protocol and version translation; authentication owns enrollment lifecycle; network owns connect/disconnect; devices owns peer inventory. Future sharing/admin or service integrations must be separate modules when implemented, not additional responsibilities in authentication or core. Do not create empty crates for speculative features. Keep core small and avoid a universal backend trait that forces every optional feature into every adapter. App composes capability-specific interfaces and supplies an unavailable implementation where appropriate.

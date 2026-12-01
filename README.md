@@ -24,6 +24,9 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 - [Security boundaries](docs/security/threat-model.md)
 - [Linux and Iced feasibility](docs/research/linux-iced.md)
 - [Architecture audit, 2026-12-01](docs/research/audit-2026-12-01.md)
+- [Compatibility and release policy](docs/architecture/adr/0002-compatibility.md)
+- [User journeys and scope](docs/product/user-journeys.md)
+- [Follow-up research: upstream capabilities](docs/research/upstream-capabilities.md)
 - [Test strategy](docs/testing/strategy.md)
 - [Roadmap](docs/roadmap.md)
 
