@@ -9,3 +9,8 @@ mod views;
 
 #[cfg(feature = "desktop")]
 pub use desktop::run;
+
+#[cfg(feature = "desktop")]
+mod readout;
+#[cfg(feature = "desktop")]
+pub use readout::{DaemonReport, DeviceList, DeviceRow, Presence, StatusReport};

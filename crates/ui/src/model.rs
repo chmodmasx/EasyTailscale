@@ -1,8 +1,6 @@
 //! Presentation state. Normal mode accepts only a redacted daemon report.
-use easy_tailscale_core::{BackendError, BackendState, Health};
+use crate::StatusReport;
 use iced::{theme::Mode, widget::qr_code};
-
-pub type StatusReport = Result<(BackendState, Health), BackendError>;
 
 pub const SAMPLE: &str = "https://example.invalid/easy-tailscale-smoke";
 
@@ -116,6 +114,20 @@ impl Demo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{DaemonReport, DeviceList, DeviceRow, Presence};
+    use easy_tailscale_core::{BackendError, BackendState, Health};
+
+    fn running_report() -> DaemonReport {
+        DaemonReport {
+            state: BackendState::Running,
+            health: Health::Unknown,
+            observed_at: 1,
+            devices: Ok(Some(DeviceList {
+                local: DeviceRow { name: "Synthetic local".into(), presence: Presence::Unknown },
+                peers: Vec::new(),
+            })),
+        }
+    }
 
     #[test]
     fn normal_launch_does_not_invent_connection_or_allow_demo_actions() {
@@ -134,15 +146,13 @@ mod tests {
         let mut state = Demo::new(false);
         assert!(state.begin_read());
         assert!(!state.begin_read());
-        state.update(Message::StatusRead(Ok((
-            BackendState::Running,
-            Health::Unknown,
-        ))));
+        state.update(Message::StatusRead(Ok(running_report())));
         assert!(!state.reading);
         assert_eq!(
             state.report,
-            Some(Ok((BackendState::Running, Health::Unknown)))
+            Some(Ok(running_report()))
         );
+        assert!(state.report.as_ref().unwrap().as_ref().unwrap().visible_devices().is_some());
         assert!(state.begin_read());
         assert!(state.report.is_none());
         state.update(Message::StatusRead(Err(BackendError::Unavailable)));

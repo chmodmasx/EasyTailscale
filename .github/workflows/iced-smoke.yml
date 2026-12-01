@@ -34,14 +34,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev xvfb xauth xdotool imagemagick zbar-tools fonts-dejavu-core weston
       - name: Install candidate toolchain
-        run: rustup toolchain install 1.88.0 --profile minimal
+        run: rustup toolchain install 1.88.0 --profile minimal --component clippy
       - name: Verify X11 keyboard runtime
         run: ldconfig -p | grep 'libxkbcommon-x11.so'
       - name: Compile actual GUI
         id: build
         run: cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
       - name: Test presentation reducer
-        run: cargo +1.88.0 test --locked -p easy-tailscale-ui --features desktop
+        run: |
+          cargo +1.88.0 test --locked -p easy-tailscale-ui --features desktop
+          cargo +1.88.0 test --locked -p easy-tailscale-app --features desktop
+          cargo +1.88.0 clippy --locked -p easy-tailscale-app -p easy-tailscale-ui --features easy-tailscale-app/desktop --all-targets -- -D warnings
       - name: Capture real X11 windows and decode QR
         run: |
           mkdir -p "$RUNNER_TEMP/iced-evidence"

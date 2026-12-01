@@ -3,7 +3,8 @@ use crate::{model, views};
 use easy_tailscale_core::BackendError;
 use easy_tailscale_design_system as design;
 use iced::{Element, Subscription, Task, Theme};
-use model::{Demo, Message, StatusReport};
+use model::{Demo, Message};
+use crate::StatusReport;
 
 type Probe = fn() -> StatusReport;
 

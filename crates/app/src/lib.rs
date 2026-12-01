@@ -213,3 +213,6 @@ impl<B: StatusSource + ConnectionControl> Session<B> {
         result.map_err(SessionError::Connection)
     }
 }
+
+#[cfg(feature = "desktop")]
+pub mod desktop_read;

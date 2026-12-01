@@ -1,4 +1,5 @@
 use crate::model::{Demo, Message, Page};
+use crate::{DeviceList, Presence};
 use easy_tailscale_core::{BackendError, BackendState, Health};
 use easy_tailscale_design_system::{self as design, Palette};
 use iced::widget::{button, column, container, row, rule, space, text, toggler};
@@ -22,9 +23,7 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             .width(Fill)
             .style(move |_| design::card(palette.card)),
             button("Refresh status").on_press_maybe((!state.reading).then_some(Message::Refresh)),
-            text("Device inventory awaits verified profile identity.")
-                .size(15)
-                .color(palette.muted),
+            observed_inventory(state, palette),
         ]
         .spacing(16)
         .into();
@@ -129,8 +128,8 @@ fn status_label(state: &Demo) -> &'static str {
     if state.reading {
         return "Reading local daemon…";
     }
-    match state.report {
-        Some(Ok((backend, _))) => match backend {
+    match state.report.as_ref() {
+        Some(Ok(report)) => match report.state {
             BackendState::Running => "Tailscale reports Running",
             BackendState::Stopped => "Tailscale stopped",
             BackendState::NeedsLogin => "Sign-in required",
@@ -149,10 +148,57 @@ fn status_label(state: &Demo) -> &'static str {
 }
 
 fn health_label(state: &Demo) -> &'static str {
-    match state.report {
-        Some(Ok((_, Health::Healthy))) => "No known health problems reported. Read-only.",
-        Some(Ok((_, Health::Degraded))) => "Daemon reports a health problem. Read-only.",
-        Some(Ok((_, Health::Unknown))) => "Daemon health unknown. Read-only.",
+    match state.report.as_ref() {
+        Some(Ok(report)) => match report.health {
+            Health::Healthy => "No known health problems reported. Read-only.",
+            Health::Degraded => "Daemon reports a health problem. Read-only.",
+            Health::Unknown => "Daemon health unknown. Read-only.",
+        },
         _ => "No connection changes are performed.",
     }
+}
+
+fn observed_inventory(state: &Demo, palette: Palette) -> Element<'_, Message> {
+    let note = |value: &'static str| -> Element<'_, Message> {
+        text(value).size(15).color(palette.muted).into()
+    };
+    let Some(Ok(report)) = state.report.as_ref() else {
+        return note("No current device observation.");
+    };
+    if report.state != BackendState::Running {
+        return note("Device list is unavailable while the daemon is not running.");
+    }
+    if let Some(list) = report.visible_devices() {
+        return observed_list(list, palette);
+    }
+    match &report.devices {
+        Err(_) => note("Device inventory could not be read. Status is still available."),
+        Ok(_) => note("The daemon did not report an identified network."),
+    }
+}
+
+fn observed_list(list: &DeviceList, palette: Palette) -> Element<'_, Message> {
+    let mut rows = column![device("PC", &list.local.name, "This device", palette, true)];
+    for peer in &list.peers {
+        let (status, positive) = match peer.presence {
+            Presence::ReportedOnline => ("Reported online", true),
+            Presence::NotReportedOnline => ("Not reported online", false),
+            Presence::Unknown => ("Unknown", false),
+        };
+        rows = rows
+            .push(rule::horizontal(1))
+            .push(device("DEV", &peer.name, status, palette, positive));
+    }
+    column![
+        text("Observed devices").size(17),
+        container(rows.spacing(9))
+            .width(Fill)
+            .padding(16)
+            .style(move |_| design::card(palette.card)),
+        text("Reported presence does not confirm service reachability.")
+            .size(13)
+            .color(palette.muted),
+    ]
+    .spacing(8)
+    .into()
 }
