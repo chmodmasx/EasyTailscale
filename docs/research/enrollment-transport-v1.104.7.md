@@ -1,0 +1,25 @@
+# M2b: interactive enrollment transport review
+
+Scope: pinned official release v1.104.7 and documented QR enrollment; no live mutations enabled by this research.
+
+## Evidence
+
+- https://github.com/tailscale/tailscale/blob/v1.104.7/cmd/tailscale/cli/up.go — upOutputJSON, runUp, printDeviceApprovalInfo, printUpDoneJSON.
+- https://github.com/tailscale/tailscale/blob/v1.104.7/ipn/localapi/localapi.go — serveLoginInteractive, serveStart, serveProfiles.
+- https://tailscale.com/docs/reference/tailscale-cli/up
+- https://tailscale.com/docs/features/access-control/device-management/how-to/set-up-qr-code
+- https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission
+
+## Findings and proposed acceptance gates
+
+The CLI emits pretty-printed JSON objects, not JSON lines, including AuthURL and optional QR image, BackendState, and Error. The code can emit authorization, approval pending and final Running records; an error, cancellation, or timeout is not equivalent to a reverted registration. A replacement URL must supersede the previous challenge. A CLI watcher may be cancelled independently of the daemon. Use a fresh final status read, as already required by Enrollment. Never retain or log raw JSON or Error strings.
+
+Iced can render a QR from the approved URL; the base64 image is unnecessary. Parser/transport tests must cover chunk boundaries, multiple records, duplicate fields, unexpected text or truncation, bounded messages/output, cancellation and stale callbacks. Do not treat an arbitrary status AuthURL as a challenge for our active operation. Approval pending must be distinct from connected.
+
+The official QR journey authorizes the device in the user's browser, possibly selecting a tailnet and requiring administrator approval. No custom identity provider or per-peer pairing secret.
+
+Both LocalAPI login-interactive and start require PermitWrite. Existing operator permissions are broad; no automatic permission grants, no sudo prompt hidden in background and no arbitrary command dispatch. A fresh preflight read alone cannot atomically bind a CLI mutation to an expected profile in the presence of an independent writer. Existing Session and ConnectionControl contracts must not be weakened to accommodate the CLI. Investigate profile-aware, narrow operations and explicit permission UX before activating a worker. No production authorization URL or credential is required in automated unit tests.
+
+## Next work
+
+Isolated tests can exercise the parser and reducer without SaaS accounts. A controlled official upstream interactive fixture may verify lifecycle handling but is not evidence of real SaaS sign-in. Real QR enrollment and persistence require an explicitly authorized test account/environment later. Keep test control-plane hooks entirely separate from the production client. No release or privilege changes.

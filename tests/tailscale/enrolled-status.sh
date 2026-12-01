@@ -127,16 +127,16 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
             setpriv --reuid=nobody --regid=nogroup --clear-groups -- "$@"
           }
           run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reads_actual_devices --nocapture
-          run_user xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/01-running.png
+          run_user mkdir -p /tmp/desktop-home
+          run_user env HOME=/tmp/desktop-home xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/01-running.png
           kill "$a"
           wait "$a" || true
           run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reports_daemon_unavailable --nocapture
-          run_user xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/02-unavailable.png
+          run_user env HOME=/tmp/desktop-home xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/02-unavailable.png
           if cmp -s /evidence/01-running.png /evidence/02-unavailable.png; then
             echo "Unexpected identical normal-mode screenshots" >&2
             exit 1
           fi
-          chmod a+r /evidence/*.png
           echo "Normal-mode desktop screenshots captured before and after daemon shutdown"
         fi
         exit 0

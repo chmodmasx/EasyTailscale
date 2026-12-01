@@ -5,7 +5,7 @@ export HOME=/tmp/desktop-home
 mkdir -p "$HOME"
 export XDG_RUNTIME_DIR="$HOME/runtime"
 mkdir -m 700 -p "$XDG_RUNTIME_DIR"
-export ICED_BACKEND=tiny-skia
+unset ICED_BACKEND
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY EASYTAILSCALE_SMOKE_THEME EASYTAILSCALE_SMOKE_PAGE
 output="$1"
@@ -33,4 +33,5 @@ sleep 12
 kill -0 "$pid"
 import -window "$window" "$output"
 test -s "$output"
+chmod a+r "$output"
 echo "Normal desktop window captured"
