@@ -14,9 +14,7 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             container(
                 column![
                     text(status_label(state)).size(20),
-                    text(health_label(state))
-                        .size(14)
-                        .color(palette.muted),
+                    text(health_label(state)).size(14).color(palette.muted),
                 ]
                 .spacing(8),
             )

@@ -105,7 +105,10 @@ impl Demo {
                 self.report = Some(report);
                 self.reading = false;
             }
-            Message::Navigate(_) | Message::Connected(_) | Message::Refresh | Message::StatusRead(_) => {}
+            Message::Navigate(_)
+            | Message::Connected(_)
+            | Message::Refresh
+            | Message::StatusRead(_) => {}
         }
     }
 }
@@ -131,9 +134,15 @@ mod tests {
         let mut state = Demo::new(false);
         assert!(state.begin_read());
         assert!(!state.begin_read());
-        state.update(Message::StatusRead(Ok((BackendState::Running, Health::Unknown))));
+        state.update(Message::StatusRead(Ok((
+            BackendState::Running,
+            Health::Unknown,
+        ))));
         assert!(!state.reading);
-        assert_eq!(state.report, Some(Ok((BackendState::Running, Health::Unknown))));
+        assert_eq!(
+            state.report,
+            Some(Ok((BackendState::Running, Health::Unknown)))
+        );
         assert!(state.begin_read());
         assert!(state.report.is_none());
         state.update(Message::StatusRead(Err(BackendError::Unavailable)));

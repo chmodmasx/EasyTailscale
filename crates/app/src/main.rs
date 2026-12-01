@@ -25,7 +25,10 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(feature = "desktop")]
 fn read_daemon() -> Result<
-    (easy_tailscale_core::BackendState, easy_tailscale_core::Health),
+    (
+        easy_tailscale_core::BackendState,
+        easy_tailscale_core::Health,
+    ),
     easy_tailscale_core::BackendError,
 > {
     use easy_tailscale_core::StatusSource;

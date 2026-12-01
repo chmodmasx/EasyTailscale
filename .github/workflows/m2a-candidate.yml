@@ -18,10 +18,8 @@ jobs:
           persist-credentials: false
       - name: Install Rust
         run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
-      - name: Format candidate
-        run: |
-          cargo +1.88.0 fmt --all
-          git diff -- '*.rs'
+      - name: Check formatting
+        run: cargo +1.88.0 fmt --all -- --check
       - name: Run core regression
         run: cargo +1.88.0 test --locked --workspace --no-default-features
       - name: Check adapter
@@ -42,7 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install Rust and resolve candidate
+      - name: Install Rust
         run: |
           rustup toolchain install 1.88.0 --profile minimal
       - name: Read actual unregistered daemon without network access

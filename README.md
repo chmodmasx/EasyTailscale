@@ -32,7 +32,7 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 
 ## Development
 
-The workspace includes toolkit-independent domain contracts, an enrollment state machine, profile-scoped peer inventory, a connection controller and local operation coordination. Iced 0.14 is integrated through optional workspace features; normal startup reports pending backend integration. Synthetic data is only available in explicit preview mode. No real daemon operations or installer yet.
+The workspace includes toolkit-independent domain contracts, an enrollment state machine, profile-scoped peer inventory, a connection controller and local operation coordination. Iced 0.14 is integrated through optional workspace features; normal startup requests a read-only daemon observation. Synthetic data is only available in explicit preview mode. Read-only daemon status is implemented; no mutations or installer yet.
 
 ```sh
 cargo test --workspace --no-default-features --locked
