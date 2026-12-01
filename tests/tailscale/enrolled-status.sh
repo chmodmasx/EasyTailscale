@@ -97,5 +97,6 @@ timeout 150s docker run --rm --network none --cap-drop ALL \
       fi
       sleep 0.2
     done
+    grep -oE "FIXTURE_CHECK: [a-z-]+" /tmp/result.log | sort -u || true
     failure inventory-assertion
   '

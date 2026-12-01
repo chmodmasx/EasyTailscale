@@ -30,6 +30,7 @@ jobs:
           persist-credentials: false
       - name: Build isolated upstream testcontrol wrapper
         run: |
+          python3 tests/tailscale/testcontrol/prepare.py upstream-test-source
           mkdir -p upstream-test-source/cmd/easy-fixture
           cp tests/tailscale/testcontrol/main.go upstream-test-source/cmd/easy-fixture/main.go
           cd upstream-test-source

@@ -62,11 +62,6 @@ func main() {
 		AllNodesSameUser: true,
 		AllOnline: true,
 		Logf: discard,
-		ModifyFirstMapResponse: func(response *tailcfg.MapResponse, _ *tailcfg.MapRequest) {
-			if response.Node != nil {
-				response.Node.StableTailnetID = tailcfg.StableTailnetID("synthetic-network-a")
-			}
-		},
 	}
 	if err := http.Serve(listener, control); err != nil {
 		log.Fatal("fixture server stopped")

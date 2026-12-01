@@ -3,25 +3,51 @@
 use easy_tailscale_core::{BackendState, Capability};
 use easy_tailscale_tailscale_client::CliStatus;
 
-/// Two real official daemons, test-only local upstream coordination fixture.
-/// No production tailnet or credentials. Fixture presence is synthetic.
+/// Two real official daemons under a test-only local coordination fixture.
 #[test]
 #[ignore = "requires isolated two-daemon testcontrol fixture"]
 fn enrolled_inventory() {
-    let report = CliStatus.observe().expect("running daemon observation");
+    let report = match CliStatus.observe() {
+        Ok(report) => report,
+        Err(_) => panic!("FIXTURE_CHECK: observation-error"),
+    };
     let snapshot = report.status;
-    assert_eq!(snapshot.state, BackendState::Running);
-    assert_eq!(snapshot.connection_control, Capability::Unknown);
-    assert!(snapshot.profile.is_none());
-    let inventory = report
-        .inventory
-        .expect("read-only live inventory")
-        .expect("identified observation");
-    assert_eq!(snapshot.observed_at, inventory.observed_at);
-    assert_eq!(inventory.tailnet_id, "synthetic-network-a");
-    assert_eq!(inventory.local.name, "fixture-a");
-    assert_eq!(inventory.peers.len(), 1);
-    assert_eq!(inventory.peers[0].name, "fixture-b");
-    assert_ne!(inventory.local.id, inventory.peers[0].id);
+    assert!(
+        snapshot.state == BackendState::Running,
+        "FIXTURE_CHECK: state-not-running"
+    );
+    assert!(
+        snapshot.connection_control == Capability::Unknown && snapshot.profile.is_none(),
+        "FIXTURE_CHECK: unexpected-mutation-authority"
+    );
+    let inventory = match report.inventory {
+        Ok(Some(inventory)) => inventory,
+        Ok(None) => panic!("FIXTURE_CHECK: unidentified-network"),
+        Err(_) => panic!("FIXTURE_CHECK: inventory-error"),
+    };
+    assert!(
+        snapshot.observed_at == inventory.observed_at,
+        "FIXTURE_CHECK: timestamp-mismatch"
+    );
+    assert!(
+        inventory.tailnet_id == "synthetic-network-a",
+        "FIXTURE_CHECK: unexpected-network"
+    );
+    assert!(
+        inventory.local.name == "fixture-a",
+        "FIXTURE_CHECK: unexpected-local-name"
+    );
+    assert!(
+        inventory.peers.len() == 1,
+        "FIXTURE_CHECK: unexpected-peer-count"
+    );
+    assert!(
+        inventory.peers[0].name == "fixture-b",
+        "FIXTURE_CHECK: unexpected-peer-name"
+    );
+    assert!(
+        inventory.local.id != inventory.peers[0].id,
+        "FIXTURE_CHECK: duplicate-identity"
+    );
     println!("Two real daemons: scoped inventory verified");
 }
