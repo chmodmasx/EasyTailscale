@@ -29,9 +29,7 @@ pub(crate) fn decode_status_bounded(
     observed_at: u64,
     limit: usize,
 ) -> Result<Snapshot, BackendError> {
-    if bytes.len() > limit
-        || bytes.iter().find(|byte| !byte.is_ascii_whitespace()) != Some(&b'{')
-    {
+    if bytes.len() > limit || bytes.iter().find(|byte| !byte.is_ascii_whitespace()) != Some(&b'{') {
         return Err(BackendError::MalformedResponse);
     }
     let status: StatusDto =

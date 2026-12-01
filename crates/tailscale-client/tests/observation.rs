@@ -26,7 +26,10 @@ fn malformed_inventory_does_not_erase_independent_status() {
     let json = format!("{PREFIX}[]}}");
     let report = decode_observation(json.as_bytes(), 2).unwrap();
     assert_eq!(report.status.state, BackendState::Running);
-    assert!(matches!(report.inventory, Err(BackendError::MalformedResponse)));
+    assert!(matches!(
+        report.inventory,
+        Err(BackendError::MalformedResponse)
+    ));
 }
 
 #[test]

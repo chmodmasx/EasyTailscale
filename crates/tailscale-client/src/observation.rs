@@ -16,10 +16,7 @@ pub struct ReadObservation {
     pub inventory: Result<Option<ObservedNetwork>, BackendError>,
 }
 
-pub fn decode_observation(
-    bytes: &[u8],
-    observed_at: u64,
-) -> Result<ReadObservation, BackendError> {
+pub fn decode_observation(bytes: &[u8], observed_at: u64) -> Result<ReadObservation, BackendError> {
     let status = status::decode_status_bounded(bytes, observed_at, inventory::LIMIT)?;
     let inventory = decode_inventory(bytes, observed_at);
     Ok(ReadObservation { status, inventory })
