@@ -20,6 +20,10 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 - [Architecture](docs/architecture/overview.md)
 - [Stack decision](docs/architecture/adr/0001-stack.md)
 - [QR and enrollment research](docs/research/tailscale-enrollment.md)
+- [Backend and state contracts](docs/architecture/backend-contract.md)
+- [Security boundaries](docs/security/threat-model.md)
+- [Linux and Iced feasibility](docs/research/linux-iced.md)
+- [Architecture audit, 2026-12-01](docs/research/audit-2026-12-01.md)
 - [Test strategy](docs/testing/strategy.md)
 - [Roadmap](docs/roadmap.md)
 

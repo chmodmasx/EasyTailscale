@@ -11,7 +11,7 @@ app -> infrastructure adapters -> core contracts
 ui -> core view-facing models
 ```
 
-Dependencies should be introduced only when used. Proposed Iced baseline 0.14.0 (official released version as of 2026-11-30); verify MSRV, native Wayland, fractional scaling, accessibility and rendering before committing to the lockfile. Rust edition 2024. Tokio, Serde, zbus, Fluent and QR library are candidates, not yet added.
+Dependencies should be introduced only when used. Proposed Iced baseline 0.14.0 (official released version as of 2026-11-30); verify MSRV, native Wayland, fractional scaling, accessibility and rendering before committing to the lockfile. Rust edition 2024. Iced declares Rust 1.88 as its minimum; the resolved dependency graph may require a newer compiler. Use its built-in QR widget and theme detection before adding separate QR or theme dependencies. Tokio, Serde, zbus and Fluent are candidates, not yet added.
 
 ## Tailscale boundary
 
@@ -19,7 +19,7 @@ Official daemon is source of truth for enrollment and connectivity. Prefer docum
 
 ## Storage and privileges
 
-Application preferences may store non-secret local display preferences and stable device references; no copies of daemon keys, passwords, login URLs or auth keys in config or logs. Platform-specific storage should follow XDG conventions. Administrative operations require a narrow, explicit authorization boundary and least privilege; validate requested operations, never accept arbitrary shell commands. Do not automatically alter user operator settings or installed packages. No background service required solely to keep the official daemon connected.
+Application preferences may store non-secret local display preferences and stable device references; no copies of daemon keys, passwords, login URLs or auth keys in config or logs. Platform-specific storage should follow XDG conventions. Administrative operations require a narrow, explicit authorization boundary and least privilege; validate requested operations, never accept arbitrary shell commands. Do not automatically alter user operator settings or installed packages. No background service required solely to keep the official daemon connected. Operator permission is host-level, not an application-specific grant; reuse an existing permission and never replace another operator automatically. See the threat model and backend contract.
 
 ## Repository layout
 

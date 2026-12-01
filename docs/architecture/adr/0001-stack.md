@@ -5,3 +5,7 @@ Status: accepted product direction, implementation pending.
 Use a Cargo workspace, native Iced frontend and the official daemon instead of reimplementing Tailscale. Isolate backend, presentation, privileges and features so the UI can be replaced and feature failures cannot silently change networking. Treat Iced 0.14 as candidate baseline pending tests. No third-party account service, custom tunnel, global API credential or proprietary visual assets in MVP.
 
 References: https://iced.rs/ ; https://github.com/iced-rs/iced/releases ; https://tailscale.com/docs/reference/tailscaled
+
+## Audit amendment (2026-12-01)
+
+Retain Iced 0.14.0 as candidate; built-in qr_code, linux-theme-detection, Wayland/X11 and software renderer are available. Upstream accessibility integration remains incomplete; do not claim full screen reader support. Validate actual dependency MSRV, renderer fallback and compositor integration. See ../backend-contract.md and ../../research/linux-iced.md.

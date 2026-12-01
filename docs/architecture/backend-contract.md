@@ -1,0 +1,29 @@
+# Backend and state contract
+
+Status: proposed implementation contract, audited 2026-12-01. No live tests performed.
+
+## Authority and capability boundaries
+
+The installed daemon is authoritative for local enrollment, profile and running state. Cloud coordination/admin state is separate; no admin credential is required for the MVP. Distinguish available/unsupported/permission denied/unknown; never infer capability from account type or a single command failure. Keep upstream DTOs inside tailscale-client. Use stable peer identifiers scoped by profile and coordination server, not display names or IPs, for local favorites. Never copy daemon state or secrets.
+
+## First adapter
+
+Prefer documented CLI status JSON, version discovery and ordinary connect/disconnect. Capture stdout/stderr separately using structured process arguments (not a shell), bounded output, timeouts and typed errors. Accept unknown JSON fields and map unknown enum values to Unknown; report malformed data, not invented defaults. Resolve a trusted installed executable and verify versions. Do not use debug commands as a required contract. The documented up --json format is explicitly subject to change; test version-specific login events before selecting an adapter. If needed, evaluate local daemon API separately with compatibility tests; do not expose it over a network or treat all endpoints as stable. Keep polling adaptive, cancellable, and pause when not needed; reconcile external changes and profile changes. Do not infer cancellation invalidates upstream login.
+
+## State model
+
+Separate availability (missing/permission denied/unavailable/ready), backend state (NoState/NeedsLogin/NeedsMachineAuth/Stopped/Starting/Running/unknown), health (healthy/degraded/unknown), and peer observations (online/offline/unknown, timestamp). An active profile can be running while coordination is degraded. A peer being online or a Tailscale ping succeeding does not establish access to a particular TCP service. Use explicit, user-initiated checks only for selected authorized peers; no automatic probing of every device. Never label a device revoked solely because it disappeared.
+
+## Mutation semantics
+
+Disconnect retains enrollment; sign out expires login; remote device removal is an administrative action. Closing EasyTailscale must not trigger any of these. Preserve daemon preference changes and existing routes, DNS, SSH, sharing and security settings. Use documented narrow preference operations rather than reset, forced reauth or broad up flags; do not bypass safety prompts. Serialize mutations by active profile and reconcile actual state after success, timeout or cancellation. Switch profiles only after confirmation of impact. Use typed operations, not arbitrary commands, across a privileged boundary.
+
+## References
+
+- https://tailscale.com/docs/reference/tailscale-cli
+- https://tailscale.com/docs/reference/tailscale-cli/up
+- https://github.com/tailscale/tailscale/blob/main/docs/cli.md
+- https://github.com/tailscale/tailscale/blob/main/ipn/ipnstate/ipnstate.go
+- https://github.com/tailscale/tailscale/issues/20406
+- https://tailscale.com/docs/reference/connection-types
+- https://tailscale.com/docs/reference/troubleshooting/network-configuration/tcp-connection-two-devices

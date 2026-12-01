@@ -18,11 +18,21 @@ Sources: https://tailscale.com/docs/features/access-control/key-expiry ; https:/
 
 - Ephemeral nodes are short-lived memberships, generally removed after inactivity (documented normally 30–60 min), not a strict wall-clock access grant. Official docs distinguish ephemeral auth keys or memory-only daemon state from standard login. Do not change the host's existing daemon to ephemeral mode.
 - Node sharing can restrict a recipient to a particular machine and is subject to access policy; link expiry is not expiry of the accepted share. Admin role is required for sharing/revocation; link-based sharing is beta per upstream docs.
-- Native JIT access is documented as an Enterprise feature; evaluate plan and administrative constraints. Do not promise identical capability to personal/free accounts.
-- Exact expiration is a release gate for any advertised timed mode: prove authoritative expiry, resource scope, revocation, failure handling and no impact on pre-existing access. A local timer is insufficient.
+- JIT is a family of mechanisms (posture attributes with expiry, integrations, policy API, identity groups), not a universal client feature. Evaluate each mechanism's current plan entitlement and administrative scope; do not infer all approaches are Enterprise-only or available on Personal.
+- Exact expiration is a release gate for any advertised timed mode: prove authoritative expiry, resource scope, revocation, failure handling and no impact on pre-existing access. An overlapping allow rule can keep access available; cached policy during a coordination outage may delay changes. No guaranteed timed mode until these limitations are handled and verified. A local timer is insufficient.
 
 Sources: https://tailscale.com/docs/features/ephemeral-nodes ; https://tailscale.com/docs/features/sharing ; https://tailscale.com/blog/jit-access-ga ; https://tailscale.com/docs/use-cases/infrastructure-access/manage-least-privileged-and-jit-access
 
 ## Open investigations
 
 Version compatibility of local adapter, minimum supported Tailscale release, official plan limits, Headscale capability differences, and whether temporary sharing can be safely delivered without an extra service for personal accounts. Distinguish machine ownership, account identity, and actual resource permissions in UI.
+
+## Follow-up, 2026-12-01
+
+The QR login URL authorizes the new device into a tailnet via the official browser flow. It is not an invitation to the first computer, a reusable pairing secret, or proof that a peer's service is accessible. Use the native Iced QR renderer for the actual upstream URL; don't parse terminal art. The documented up --json explicitly warns about format changes, even though upstream CLI design guidance favors compatible GA JSON. Do not assume a stable login-event schema: test actual versioned output and cancel/reconcile state. The browser route stays available. Read-only status JSON is the first integration candidate. No access tokens needed for routine enrollment. 
+
+Node-share links: unused links expire in 30 days; accepted shares persist until revoked or otherwise invalidated. Role and tailnet restrictions apply. The sharing invite is not the same as inviting a user into the tailnet. New tailnets can use default allow-all access policies. Do not silently change those policies or grant guest membership as a shortcut for sharing.
+
+Personal plan currently supports six users (users are not devices); no promise of unbounded devices or features. Verify current entitlements before advertising limits. Existing device communication can often continue using cached policy during coordination outage; enrollment and policy updates may be unavailable. A trusted device is not necessarily reachable or a remote desktop server.
+
+Sources: https://tailscale.com/docs/reference/tailscale-cli/up ; https://github.com/tailscale/tailscale/blob/main/docs/cli.md ; https://tailscale.com/docs/features/sharing ; https://tailscale.com/docs/reference/inviting-vs-sharing ; https://tailscale.com/docs/reference/examples/acls ; https://tailscale.com/docs/features/access-control/just-in-time-access ; https://tailscale.com/docs/account/manage-plans/free-plans-discounts ; https://tailscale.com/docs/reference/coordination-server-down

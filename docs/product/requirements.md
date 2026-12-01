@@ -4,7 +4,7 @@ Status: accepted direction; individual capabilities require verification.
 
 ## Core experience
 
-Install a native Linux application, authorize this device with a QR or browser, and discover authorized peers automatically. Support N devices without assuming a designated desktop or server. Discovery is limited to the devices visible under the current tailnet policy; access is not implied by visibility. Do not expose ports or change routes by default.
+Install a native Linux application, authorize this device with a QR or browser, and discover authorized peers automatically. Support N devices without assuming a designated desktop or server. Discovery is limited to the devices visible under the current tailnet policy; access is not implied by visibility. Do not expose ports or change routes by default. New tailnets can have a permissive default policy; do not equate joining a tailnet with granting access only to a single machine. Explain the active account and network before joining. The first device needs an account and each additional device needs authorization; the QR is not offline or peer-to-peer authentication.
 
 ### Personal device
 
@@ -12,16 +12,25 @@ Default: persistent enrollment using official daemon state. Closing the UI must 
 
 ### Temporary access
 
-Two separate use cases: temporary membership of a guest device and time-limited access to a selected resource for an authorized person. Candidate presets: 15 min, 1 h, 8 h; durations are proposals, not currently supported. Do not claim a duration unless expiry is enforced outside the GUI, survives UI failure/reboot, and is verified by authoritative state. Existing access and other devices must remain unaffected. If unavailable, explain why and offer the official administrative workflow. No unattended remote control in the initial scope; network access is not remote desktop.
+Two separate use cases: temporary membership of a guest device and time-limited access to a selected resource for an authorized person. Candidate presets: 15 min, 1 h, 8 h; durations are proposals, not currently supported. Do not claim a duration unless expiry is enforced outside the GUI, survives UI failure/reboot, and is verified by authoritative state. Existing access and other devices must remain unaffected. If unavailable, explain why and offer the official administrative workflow. No unattended remote control in the initial scope; network access is not remote desktop. Separate guest enrollment, cross-tailnet device sharing, and timed resource grants. Never show a time selector for a backend that cannot enforce it. Do not promise immediate distributed revocation during control-plane outages.
 
 ## MVP acceptance
 
 - Onboarding, reconnect, explicit disconnect, device list, browser fallback, and actionable errors without terminal.
 - Preserve an existing installation and account; require explicit consent for changes.
-- Support approval pending, offline, daemon unavailable, authorization required, revoked, and unsupported capability states.
+- Support approval pending, starting, stopped, unknown, offline, daemon unavailable, authorization required, revoked (only when confirmed), and unsupported capability states. Distinguish host connected, peer reported online, peer reachable, and specific service available.
 - Multiple authorized devices, including mixed operating systems with their official clients.
 - Light/dark mode, keyboard navigation, localized text, HiDPI, Wayland validation, accessible labels.
 
 ## Later features
 
-File transfer, tray, advanced routes, diagnostics, Headscale and service integrations. Prioritize the QR/reconnect experience before these. No promise of feature availability until acceptance tests pass.
+Tray and basic diagnostics are early integration features; file transfer, advanced routes, Headscale and service integrations follow. Prioritize the QR/reconnect experience before these. No promise of feature availability until acceptance tests pass.
+
+## User flows and terminology
+
+- First launch: discover daemon and current profile without mutation; if already connected, go straight to Devices. Otherwise offer install/start/authorize as applicable.
+- Add my device: display the official login QR on the new device, browser fallback, pending state, and confirmed network/account. Show a short instruction for adding a second device; no master machine, no per-pair handshake.
+- Disconnect is reversible and retains enrollment; reconnect uses the existing profile when valid. Sign out invalidates login and requires reauthorization; remove a device is an administrative action, not a local favorite deletion. Explicitly distinguish hide/forget local display preference.
+- Close window never changes connectivity. After reboot respect the last daemon configuration; do not override a deliberate disconnect. Switching profiles is explicit and can interrupt all active connections.
+- Use plain language and progressive disclosure: show device name, type if known, availability with freshness, copy address, and optional on-demand connectivity test. Avoid an automatic full-mesh probe or unsupported remote service claims.
+- Free personal use is the target baseline, not an entitlement promise. Plan limits and role restrictions are external; do not hardcode numbers or require an admin API token for basic onboarding.

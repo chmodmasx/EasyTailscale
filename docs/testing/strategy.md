@@ -4,11 +4,20 @@ No test has run against real Tailscale or Iced yet. The initial workspace is sca
 
 ## Gates
 
-1. Cargo fmt, check, clippy, unit tests; add lockfile and CI after baseline is verified.
+1. Cargo fmt, check, clippy, unit tests; commit the application lockfile and enable baseline CI now, before real feature development. Pin toolchain after resolving Iced's actual dependency MSRV. Use locked builds after the lockfile exists.
 2. Contract tests with fake backend, deterministic clock, malformed upstream data, timeouts, cancellation, and feature failure isolation. No personal account credentials in CI.
 3. Real Linux VM integration: clean install, existing daemon/account, no permission, stopped service, authorized/offline/revoked device, QR browser flow, approval pending, suspend/reboot, UI shutdown without disconnect. Explicit consent for state changes. Use isolated test tailnets and synthetic accounts; no production networks.
 4. Multi-device topology with at least three peers; verify policy restrictions and no privileged GUI process.
 5. Wayland visual/accessibility checks under KDE and GNOME, fractional scaling, keyboard navigation, dark/light, localization; record screenshots and versions.
-6. Temporary mode only after tests show authoritative revocation at deadline even if UI exits, client restarts or network is unavailable; ensure unrelated devices and prior grants are unchanged. Report unsupported paths honestly.
+6. Temporary mode only after tests show its advertised revocation properties, including UI exit/restart, active sessions, overlapping grants and coordination loss. If exact expiry cannot be enforced in a scenario, do not offer an unconditional deadline promise. Ensure unrelated devices and prior grants are unchanged. Report unsupported paths honestly.
 
 CI should be separated into fast Rust checks and optional integration jobs. No release until tested.
+
+## Additional acceptance cases
+
+- Unknown fields and states, partial JSON, unsupported versions, command timeout, external changes, daemon restart, stale results and concurrent actions. Fixtures contain synthetic identifiers and no login links. Serialize mutations per active profile; ignore stale responses after profile changes.
+- Permissions: existing different operator, non-admin user, denied Polkit prompt, managed/locked system, package manager failure. No implicit sudo or shell, no service restart to fix unknown errors.
+- Enrollment: phone vs local browser, mismatched account, authorization pending, cancel before/after approval, expired challenge, no internet, revoke from admin console, active profile already connected. A cancelled local process does not prove a remote challenge is invalidated.
+- Network: direct/DERP/peer relay, online but inaccessible service, offline vs unknown, restrictive policy, default policy warning, account switching, cached policy in control outage, retained connection on UI shutdown, deliberate disconnect survives restart.
+- Real GUI: QR scan with an ordinary phone against test identity, keyboard focus, visible errors, contrast, scaling 100/125/150/200%, theme changes, software renderer without a GPU. Check screen-reader availability and record toolkit limitations separately. No mockup as evidence of real integration.
+- Scale: synthetic inventories 1/10/100/1000 peers to detect UI churn, bounded polling and responsiveness; no live probing of all devices. These numbers are test cases, not plan guarantees.
