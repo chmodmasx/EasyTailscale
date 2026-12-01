@@ -24,6 +24,10 @@ jobs:
         run: cargo +1.88.0 clippy --locked -p easy-tailscale-tailscale-client --features cli --all-targets -- -D warnings
       - name: Adapter contract tests
         run: cargo +1.88.0 test --locked -p easy-tailscale-tailscale-client --features cli
+      - name: Check enrollment event composition without GUI
+        run: |
+          cargo +1.88.0 clippy --locked -p easy-tailscale-app --features enrollment-events --all-targets -- -D warnings
+          cargo +1.88.0 test --locked -p easy-tailscale-app --features enrollment-events --test enrollment_flow
       - name: Check formatting
         run: cargo +1.88.0 fmt --all -- --check
       - name: Export candidate lockfile

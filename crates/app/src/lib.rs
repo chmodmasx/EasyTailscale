@@ -216,3 +216,6 @@ impl<B: StatusSource + ConnectionControl> Session<B> {
 
 #[cfg(feature = "desktop")]
 pub mod desktop_read;
+
+#[cfg(all(feature = "enrollment-events", target_os = "linux"))]
+pub mod enrollment_flow;

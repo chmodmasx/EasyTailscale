@@ -10,6 +10,7 @@ on:
       - 'crates/ui/**'
       - 'crates/design-system/**'
       - 'crates/tailscale-client/**'
+      - 'tests/ci/**'
       - '.github/workflows/enrolled-fixture.yml'
   workflow_dispatch:
 
@@ -72,8 +73,7 @@ jobs:
           GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
       - name: Install native build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev
+          sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev
       - name: Install pinned Rust
         run: rustup toolchain install 1.88.0 --profile minimal
       - name: Check harness shell syntax

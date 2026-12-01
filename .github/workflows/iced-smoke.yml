@@ -11,6 +11,7 @@ on:
       - 'crates/tailscale-client/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'tests/ci/**'
       - '.github/workflows/iced-smoke.yml'
   workflow_dispatch:
 
@@ -31,8 +32,7 @@ jobs:
           persist-credentials: false
       - name: Install native dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev xvfb xauth xdotool imagemagick zbar-tools fonts-dejavu-core weston
+          sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev xvfb xauth xdotool imagemagick zbar-tools fonts-dejavu-core weston
       - name: Install candidate toolchain
         run: rustup toolchain install 1.88.0 --profile minimal --component clippy
       - name: Verify X11 keyboard runtime
@@ -76,8 +76,7 @@ jobs:
           persist-credentials: false
       - name: Install native dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev
+          sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev
       - name: Install candidate toolchain
         run: rustup toolchain install 1.88.0 --profile minimal
       - name: Compile wgpu feature
