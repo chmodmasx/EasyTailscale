@@ -47,7 +47,7 @@ else:
     raise SystemExit("desktop test binary missing")
 PY
 )"
-  docker build -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests/tailscale
+  docker build --progress=plain -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests/tailscale
   runtime=easy-tailscale-desktop-ci
   evidence="$RUNNER_TEMP/live-desktop-evidence"
   mkdir -p "$evidence"
