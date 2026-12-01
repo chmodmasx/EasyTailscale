@@ -28,3 +28,7 @@ crates/ feature boundaries; docs/ decisions, research, product and testing; asse
 ## Compatibility and ownership
 
 See ADR 0002 for version/feature support. System-integration owns discovery and service/package abstractions; tailscale-client owns local daemon protocol and version translation; authentication owns enrollment lifecycle; network owns connect/disconnect; devices owns peer inventory. Future sharing/admin or service integrations must be separate modules when implemented, not additional responsibilities in authentication or core. Do not create empty crates for speculative features. Keep core small and avoid a universal backend trait that forces every optional feature into every adapter. App composes capability-specific interfaces and supplies an unavailable implementation where appropriate.
+
+## Desktop feature boundary
+
+The original ui and design-system crates now contain the Iced implementation, activated only by the app desktop feature. The gpu feature adds wgpu while retaining tiny-skia. No Iced dependency is active in core/default builds. A single committed Cargo.lock covers the optional graph; CI uses --locked. The app's explicit --preview flag enables the synthetic presentation scenario; normal startup does not invent a daemon observation. Graphical types stay outside domain contracts. The read-only adapter and worker wiring are the next integration stage.

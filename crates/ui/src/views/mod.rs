@@ -15,7 +15,9 @@ pub fn view(state: &Demo) -> Element<'_, Message> {
     };
     row![
         sidebar::view(state, palette),
-        scrollable(container(content).padding(28).width(Fill)).width(Fill).height(Fill),
+        scrollable(container(content).padding(28).width(Fill))
+            .width(Fill)
+            .height(Fill),
     ]
     .height(Fill)
     .into()

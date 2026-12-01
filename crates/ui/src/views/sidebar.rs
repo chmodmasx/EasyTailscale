@@ -12,14 +12,23 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             if state.preview {
                 navigation("Link a device", Page::Enrollment, state.page, palette)
             } else {
-                text("Enrollment not available yet").size(12).color(palette.muted).into()
+                text("Enrollment not available yet")
+                    .size(12)
+                    .color(palette.muted)
+                    .into()
             },
             space::vertical(),
             text("Appearance").size(13).color(palette.muted),
             appearance("System", ThemeChoice::System, state.choice, palette),
             appearance("Light", ThemeChoice::Light, state.choice, palette),
             appearance("Dark", ThemeChoice::Dark, state.choice, palette),
-            text(if state.preview { "Synthetic preview" } else { "Development build" }).size(12).color(palette.muted),
+            text(if state.preview {
+                "Synthetic preview"
+            } else {
+                "Development build"
+            })
+            .size(12)
+            .color(palette.muted),
         ]
         .spacing(8),
     )
@@ -30,7 +39,12 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
     .into()
 }
 
-fn navigation(label: &'static str, page: Page, current: Page, palette: Palette) -> Element<'static, Message> {
+fn navigation(
+    label: &'static str,
+    page: Page,
+    current: Page,
+    palette: Palette,
+) -> Element<'static, Message> {
     button(text(label).size(15))
         .padding([10, 12])
         .width(Fill)
@@ -39,7 +53,12 @@ fn navigation(label: &'static str, page: Page, current: Page, palette: Palette) 
         .into()
 }
 
-fn appearance(label: &'static str, choice: ThemeChoice, current: ThemeChoice, palette: Palette) -> Element<'static, Message> {
+fn appearance(
+    label: &'static str,
+    choice: ThemeChoice,
+    current: ThemeChoice,
+    palette: Palette,
+) -> Element<'static, Message> {
     button(text(label).size(13))
         .padding([6, 12])
         .width(Fill)

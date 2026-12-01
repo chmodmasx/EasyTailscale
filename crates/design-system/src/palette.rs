@@ -90,7 +90,10 @@ pub fn navigation(palette: Palette, selected: bool, status: button::Status) -> b
     button::Style {
         background,
         text_color: if selected { Color::WHITE } else { palette.text },
-        border: Border { radius: 8.0.into(), ..Border::default() },
+        border: Border {
+            radius: 8.0.into(),
+            ..Border::default()
+        },
         ..button::Style::default()
     }
 }

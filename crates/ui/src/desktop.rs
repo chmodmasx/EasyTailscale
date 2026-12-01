@@ -6,7 +6,10 @@ use iced::{Element, Subscription, Task, Theme};
 use model::{Demo, Message};
 
 fn boot(preview: bool) -> (Demo, Task<Message>) {
-    (Demo::new(preview), iced::system::theme().map(Message::SystemTheme))
+    (
+        Demo::new(preview),
+        iced::system::theme().map(Message::SystemTheme),
+    )
 }
 
 fn update(state: &mut Demo, message: Message) {
@@ -27,7 +30,11 @@ fn theme(state: &Demo) -> Theme {
 
 pub fn run(preview: bool) -> iced::Result {
     iced::application(move || boot(preview), update, view)
-        .title(if preview { "EasyTailscale — Preview" } else { "EasyTailscale" })
+        .title(if preview {
+            "EasyTailscale — Preview"
+        } else {
+            "EasyTailscale"
+        })
         .subscription(subscription)
         .theme(theme)
         .window_size((800.0, 560.0))

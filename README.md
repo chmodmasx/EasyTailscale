@@ -2,7 +2,7 @@
 
 An independent, unofficial Linux desktop client for Tailscale, focused on making private networking as simple as pairing Bluetooth devices.
 
-**Status:** M1a core contracts validated; M1b graphical feasibility in progress, pre-alpha; not yet a usable client.
+**Status:** M1a core contracts validated; M1b native desktop integration in progress, pre-alpha; not yet a usable client.
 
 ## Product principles
 
@@ -32,7 +32,16 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 
 ## Development
 
-The workspace includes initial toolkit-independent domain contracts, an enrollment state machine, profile-scoped peer inventory, a connection controller and local operation coordination with a deterministic test-only backend. The executable remains a placeholder: no Iced GUI, real network adapter or privileged operation yet. CI validates the dependency-free workspace (43 passing synthetic tests at M1a closure). An isolated Iced feasibility experiment in tests/iced-smoke is not the production GUI. Run `cargo test --workspace --locked --offline` with Rust 1.88 or the documented CI toolchain.
+The workspace includes toolkit-independent domain contracts, an enrollment state machine, profile-scoped peer inventory, a connection controller and local operation coordination. Iced 0.14 is integrated through optional workspace features; normal startup reports pending backend integration. Synthetic data is only available in explicit preview mode. No real daemon operations or installer yet.
+
+```sh
+cargo test --workspace --no-default-features --locked
+cargo build --locked -p easy-tailscale-app --features desktop
+cargo run --locked -p easy-tailscale-app --features desktop -- --preview
+cargo build --locked -p easy-tailscale-app --features gpu
+```
+
+Core CI checks that the activated graph contains only workspace crates. The root lockfile includes the optional graphical graph, so registry metadata may be required for Cargo resolution even in a core build. Rust 1.88.0 is the currently tested baseline. The GUI feasibility baseline passed X11 and native Wayland/Weston with both themes and QR decoding. The migrated workspace implementation is undergoing its own validation.
 
 ## Naming and licensing
 

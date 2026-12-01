@@ -1,3 +1,3 @@
 # app
 
-Composition root. Session owns connection, inventory and enrollment coordination. It excludes conflicting operations until the matching enrollment worker has stopped, re-reads status on completion, and requires acknowledgement of an unexpected profile. No worker implementation, daemon operations or GUI yet. Inventory errors remain isolated.
+Composition root for independent services. Session owns local connection, inventory and enrollment coordination. The optional desktop feature launches the native Iced UI, and gpu enables wgpu in addition to tiny-skia. Normal desktop launch reports pending backend integration. Explicit --preview enables synthetic UI cases only; no real Tailscale operations or worker implementation yet.
