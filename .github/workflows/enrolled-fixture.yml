@@ -1,0 +1,40 @@
+name: Enrolled integration fixture
+
+on:
+  push:
+    branches: ['development/m2a-readonly']
+    paths:
+      - 'tests/tailscale/testcontrol/**'
+      - 'tests/tailscale/enrolled-status.sh'
+      - 'crates/tailscale-client/**'
+      - '.github/workflows/enrolled-fixture.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  enrolled:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Checkout exact upstream fixture source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: tailscale/tailscale
+          ref: cbc74fe48ef1b1649f69a4d9a602319427e25102
+          path: upstream-test-source
+          persist-credentials: false
+      - name: Build isolated upstream testcontrol wrapper
+        run: |
+          mkdir -p upstream-test-source/cmd/easy-fixture
+          cp tests/tailscale/testcontrol/main.go upstream-test-source/cmd/easy-fixture/main.go
+          cd upstream-test-source
+          GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Run two official daemons in a network-isolated container
+        run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture"
