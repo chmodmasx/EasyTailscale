@@ -34,10 +34,20 @@ jobs:
       - name: Resolve candidate lockfile
         working-directory: tests/iced-smoke
         run: cargo +1.88.0 generate-lockfile
+      - name: Verify candidate resolution and export lockfile for review
+        working-directory: tests/iced-smoke
+        run: |
+          echo '2db434d64494d184a3a0751491a0b2edfe8341e77c1d366863d6276febca9b97  Cargo.lock' | sha256sum -c -
+          echo LOCKFILE_BEGIN
+          cat Cargo.lock
+          echo LOCKFILE_END
       - name: Compile actual GUI
         id: build
         working-directory: tests/iced-smoke
         run: cargo +1.88.0 build --locked
+      - name: Test presentation reducer
+        working-directory: tests/iced-smoke
+        run: cargo +1.88.0 test --locked
       - name: Capture real X11 windows and decode QR
         run: |
           mkdir -p "$RUNNER_TEMP/iced-evidence"
@@ -57,3 +67,27 @@ jobs:
             ${{ runner.temp }}/iced-evidence/**/*
           if-no-files-found: warn
           retention-days: 7
+  wgpu-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev
+      - name: Install candidate toolchain
+        run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Resolve candidate lockfile
+        working-directory: tests/iced-smoke
+        run: |
+          cargo +1.88.0 generate-lockfile
+          echo '2db434d64494d184a3a0751491a0b2edfe8341e77c1d366863d6276febca9b97  Cargo.lock' | sha256sum -c -
+      - name: Compile wgpu feature
+        working-directory: tests/iced-smoke
+        run: cargo +1.88.0 build --locked --features gpu

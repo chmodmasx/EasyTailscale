@@ -2,7 +2,7 @@
 
 - M0: repository, domain boundaries and documentation (scaffold only).
 - M1a (complete, local contract scope): dependency-free core/status/connection ports, enrollment reducer, profile-scoped inventory, serialized session composition, cancellation/reconciliation rules and locked CI. 43 tests passed with Rust 1.88.0 in run 46631158174. Real worker, daemon adapter, capability verification and cancellation enforcement remain M2 obligations.
-- M1b (feasibility started in parallel): isolated Iced 0.14 software-renderer spike with light/dark tokens, synthetic device list and QR widget; independent CI resolves candidate lockfile, builds and attempts real X11 screenshots/QR decoding. Integrate production UI only after feasibility evidence; native Wayland, GPU renderer, keyboard, system theme, scaling and accessibility remain pending.
+- M1b (in progress): Iced 0.14 software baseline passed native Wayland/Weston and X11, both themes and four QR decodes in run 46633168127. Modular preview, system theme reducer and independent wgpu build are next validation gates. Lockfile hash guard is interim until the exact generated lock is committed. Production integration, scaling, accessibility and real desktop VMs remain pending.
 - M2a: official daemon discovery, read-only status adapter, version fixtures and permission UX.
 - M2b: real QR/browser enrollment and safe connect/disconnect on isolated test machines; signed package installation feasibility; release-tagged compatibility and Personal-plan onboarding evidence.
 - M3: persistent connection, explicit disconnect and N-device inventory; restart and failure validation; prove an actual connection to an existing authorized test service between machines.

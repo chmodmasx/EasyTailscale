@@ -1,7 +1,7 @@
 //! Candidate visual tokens; independent of the simulated view state.
 
 use iced::theme::Palette as IcedPalette;
-use iced::widget::container;
+use iced::widget::{button, container};
 use iced::{Border, Color, Theme};
 
 #[derive(Clone, Copy)]
@@ -75,5 +75,22 @@ pub fn qr_style() -> iced::widget::qr_code::Style {
     iced::widget::qr_code::Style {
         cell: Color::BLACK,
         background: Color::WHITE,
+    }
+}
+
+pub fn navigation(palette: Palette, selected: bool, status: button::Status) -> button::Style {
+    let active = matches!(status, button::Status::Hovered | button::Status::Pressed);
+    let background = if selected {
+        Some(rgb(36, 99, 213).into())
+    } else if active {
+        Some(palette.card.into())
+    } else {
+        None
+    };
+    button::Style {
+        background,
+        text_color: if selected { Color::WHITE } else { palette.text },
+        border: Border { radius: 8.0.into(), ..Border::default() },
+        ..button::Style::default()
     }
 }
