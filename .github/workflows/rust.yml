@@ -1,0 +1,30 @@
+name: Rust core
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned baseline toolchain
+        run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - name: Format
+        run: cargo +1.88.0 fmt --all -- --check
+      - name: Check
+        run: cargo +1.88.0 check --workspace --all-targets --locked --offline
+      - name: Lint
+        run: cargo +1.88.0 clippy --workspace --all-targets --locked --offline -- -D warnings
+      - name: Test
+        run: cargo +1.88.0 test --workspace --locked --offline

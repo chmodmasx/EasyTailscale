@@ -22,6 +22,10 @@ version = "0.1.0-alpha.0"
 edition = "2024"
 publish = false
 
+[workspace.dependencies]
+easy-tailscale-core = { path = "crates/core" }
+easy-tailscale-network = { path = "crates/network" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

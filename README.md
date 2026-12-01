@@ -2,7 +2,7 @@
 
 An independent, unofficial Linux desktop client for Tailscale, focused on making private networking as simple as pairing Bluetooth devices.
 
-**Status:** architecture and research, pre-alpha; not yet a usable client.
+**Status:** M1a core development, pre-alpha; not yet a usable client.
 
 ## Product principles
 
@@ -32,7 +32,7 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 
 ## Development
 
-The workspace currently contains reserved Rust crates and a diagnostic placeholder executable. There is no Iced GUI or functional network adapter yet.
+The workspace includes initial toolkit-independent domain contracts and a connection controller with a deterministic test-only backend. The executable remains a placeholder: no Iced GUI, real network adapter or privileged operation yet. CI validates the dependency-free workspace. Run `cargo test --workspace --locked --offline` with Rust 1.88 or the documented CI toolchain.
 
 ## Naming and licensing
 

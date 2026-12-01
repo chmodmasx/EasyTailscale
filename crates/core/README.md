@@ -1,5 +1,3 @@
 # core
 
-Shared domain types, state transitions and contracts; no GUI, OS or network dependencies.
-
-Status: reserved module; no functional implementation yet.
+Toolkit-independent domain types and narrow status/connection-control ports. No dependencies, I/O or GUI. Initial M1a implementation; enrollment and additional feature contracts are pending.
