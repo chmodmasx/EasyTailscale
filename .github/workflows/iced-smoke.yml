@@ -26,9 +26,11 @@ jobs:
       - name: Install native dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev xvfb xauth xdotool imagemagick zbar-tools fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev xvfb xauth xdotool imagemagick zbar-tools fonts-dejavu-core
       - name: Install candidate toolchain
         run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Verify X11 keyboard runtime
+        run: ldconfig -p | grep 'libxkbcommon-x11.so'
       - name: Resolve candidate lockfile
         working-directory: tests/iced-smoke
         run: cargo +1.88.0 generate-lockfile
