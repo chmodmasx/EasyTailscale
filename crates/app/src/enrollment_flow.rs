@@ -13,12 +13,29 @@ pub enum Progress {
     StopRequired,
 }
 
+/// Lifecycle report supplied by the worker owner, not by CLI stdout.
+/// The producer must establish these facts from the actual process handle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorkerExit {
+    NotStarted(BackendError),
+    Reaped(Result<(), BackendError>),
+    Unconfirmed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Completion {
+    Reconciled,
+    WaitingForExit,
+    Ignored,
+}
+
 struct Active {
     id: OperationId,
     stream: EnrollmentStream,
     challenge: Option<AuthChallenge>,
     fault: Option<BackendError>,
     cancelling: bool,
+    exit_uncertain: bool,
 }
 
 /// One owner for the session and the memory-only challenge. A transport
@@ -53,6 +70,7 @@ impl<B: StatusSource> EnrollmentFlow<B> {
             challenge: None,
             fault: None,
             cancelling: false,
+            exit_uncertain: false,
         });
         Ok(id)
     }
@@ -68,7 +86,7 @@ impl<B: StatusSource> EnrollmentFlow<B> {
         let Some(active) = self.active.as_mut().filter(|active| active.id == id) else {
             return Progress::Ignored;
         };
-        if active.cancelling || active.fault.is_some() {
+        if active.cancelling || active.fault.is_some() || active.exit_uncertain {
             return Progress::Ignored;
         }
         let events = match active.stream.push(bytes) {
@@ -117,14 +135,27 @@ impl<B: StatusSource> EnrollmentFlow<B> {
         true
     }
 
-    /// Caller must have stopped/reaped the worker first. EOF or a Running
-    /// event alone cannot release the operation gate or establish success.
-    pub fn finish(&mut self, id: OperationId, command: Result<(), BackendError>) -> bool {
-        if self.active.as_ref().is_none_or(|active| active.id != id) {
-            return false;
+    /// Unconfirmed cleanup never releases the gate. Only the matching
+    /// worker owner may later report a confirmed end. A typed report is
+    /// not proof by itself; the production worker must enforce its contract.
+    pub fn worker_exited(&mut self, id: OperationId, exit: WorkerExit) -> Completion {
+        let Some(active) = self.active.as_mut().filter(|active| active.id == id) else {
+            return Completion::Ignored;
+        };
+        if exit == WorkerExit::Unconfirmed {
+            active.challenge = None;
+            active.exit_uncertain = true;
+            active.fault = Some(BackendError::Unknown);
+            return Completion::WaitingForExit;
         }
+        let command = match exit {
+            WorkerExit::NotStarted(error) if !active.exit_uncertain => Err(error),
+            WorkerExit::NotStarted(_) => return Completion::WaitingForExit,
+            WorkerExit::Reaped(result) => result,
+            WorkerExit::Unconfirmed => return Completion::WaitingForExit,
+        };
         let Some(mut active) = self.active.take() else {
-            return false;
+            return Completion::Ignored;
         };
         active.challenge = None;
         let command = if active.cancelling {
@@ -136,6 +167,10 @@ impl<B: StatusSource> EnrollmentFlow<B> {
         } else {
             command
         };
-        self.session.finish_enrollment(id, command)
+        if self.session.finish_enrollment(id, command) {
+            Completion::Reconciled
+        } else {
+            Completion::Ignored
+        }
     }
 }

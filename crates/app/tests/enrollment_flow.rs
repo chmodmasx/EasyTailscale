@@ -3,7 +3,7 @@
 mod support;
 
 use easy_tailscale_app::SessionError;
-use easy_tailscale_app::enrollment_flow::{EnrollmentFlow, Progress};
+use easy_tailscale_app::enrollment_flow::{Completion, EnrollmentFlow, Progress, WorkerExit};
 use easy_tailscale_authentication::Phase;
 use easy_tailscale_core::{BackendError, BackendState, Capability};
 use support::{Fake, snapshot};
@@ -42,7 +42,7 @@ fn replacement_and_approval_clear_challenge() {
     assert_eq!(flow.ingest(id, APPROVAL), Progress::Accepted);
     assert!(flow.challenge().is_none());
     assert_eq!(flow.session().enrollment_phase(), Phase::AwaitingApproval);
-    assert!(flow.finish(id, Ok(())));
+    assert_eq!(flow.worker_exited(id, WorkerExit::Reaped(Ok(()))), Completion::Reconciled);
     assert_eq!(flow.session().enrollment_phase(), Phase::ApprovalPending);
 }
 
@@ -54,7 +54,7 @@ fn running_event_does_not_release_gate_or_confirm_login() {
     assert_eq!(flow.ingest(id, RUNNING), Progress::Accepted);
     assert!(flow.challenge().is_none());
     assert_eq!(flow.refresh(), Err(SessionError::EnrollmentActive));
-    assert!(flow.finish(id, Ok(())));
+    assert_eq!(flow.worker_exited(id, WorkerExit::Reaped(Ok(()))), Completion::Reconciled);
     assert_eq!(flow.session().enrollment_phase(), Phase::Unconfirmed);
 }
 
@@ -67,7 +67,7 @@ fn parse_error_hides_challenge_but_preserves_gate() {
     assert!(flow.challenge().is_none());
     assert_eq!(flow.ingest(id, SECOND), Progress::Ignored);
     assert_eq!(flow.refresh(), Err(SessionError::EnrollmentActive));
-    assert!(flow.finish(id, Ok(())));
+    assert_eq!(flow.worker_exited(id, WorkerExit::Reaped(Ok(()))), Completion::Reconciled);
     assert_eq!(
         flow.session().enrollment_phase(),
         Phase::Failed(BackendError::MalformedResponse)
@@ -83,7 +83,7 @@ fn cancel_rejects_late_challenges_and_reconciles_actual_state() {
     assert!(flow.challenge().is_none());
     assert_eq!(flow.ingest(id, SECOND), Progress::Ignored);
     assert_eq!(flow.refresh(), Err(SessionError::EnrollmentActive));
-    assert!(flow.finish(id, Err(BackendError::Cancelled)));
+    assert_eq!(flow.worker_exited(id, WorkerExit::Reaped(Err(BackendError::Cancelled))), Completion::Reconciled);
     assert_eq!(
         flow.session().enrollment_phase(),
         Phase::Cancelled {
@@ -104,11 +104,11 @@ fn stale_worker_cannot_clear_next_challenge() {
     ]));
     flow.refresh().unwrap();
     let first = flow.begin(Capability::Available).unwrap();
-    assert!(flow.finish(first, Err(BackendError::Timeout)));
+    assert_eq!(flow.worker_exited(first, WorkerExit::Reaped(Err(BackendError::Timeout))), Completion::Reconciled);
     let second = flow.begin(Capability::Available).unwrap();
     assert_eq!(flow.ingest(second, SECOND), Progress::Accepted);
     assert_eq!(flow.ingest(first, FIRST), Progress::Ignored);
-    assert!(!flow.finish(first, Ok(())));
+    assert_eq!(flow.worker_exited(first, WorkerExit::Reaped(Ok(()))), Completion::Ignored);
     assert!(!flow.cancel(first));
     assert!(
         flow.challenge()
@@ -116,7 +116,7 @@ fn stale_worker_cannot_clear_next_challenge() {
             .url()
             .ends_with("synthetic-second")
     );
-    assert!(flow.finish(second, Ok(())));
+    assert_eq!(flow.worker_exited(second, WorkerExit::Reaped(Ok(()))), Completion::Reconciled);
     assert_eq!(flow.session().enrollment_phase(), Phase::Connected);
 }
 
@@ -125,7 +125,7 @@ fn truncated_eof_is_not_success() {
     let mut flow = flow(BackendState::NeedsLogin);
     let id = flow.begin(Capability::Available).unwrap();
     assert_eq!(flow.ingest(id, b"{\"BackendState\":"), Progress::Accepted);
-    assert!(flow.finish(id, Ok(())));
+    assert_eq!(flow.worker_exited(id, WorkerExit::Reaped(Ok(()))), Completion::Reconciled);
     assert_eq!(
         flow.session().enrollment_phase(),
         Phase::Failed(BackendError::MalformedResponse)
@@ -139,6 +139,30 @@ fn challenge_after_approval_is_rejected() {
     assert_eq!(flow.ingest(id, APPROVAL), Progress::Accepted);
     assert_eq!(flow.ingest(id, FIRST), Progress::StopRequired);
     assert!(flow.challenge().is_none());
-    assert!(flow.finish(id, Err(BackendError::Unknown)));
+    assert_eq!(flow.worker_exited(id, WorkerExit::Reaped(Err(BackendError::Unknown))), Completion::Reconciled);
     assert_eq!(flow.session().enrollment_phase(), Phase::ApprovalPending);
+}
+
+#[test]
+fn unconfirmed_exit_hides_challenge_and_blocks_new_operation() {
+    let mut flow = flow(BackendState::NeedsLogin);
+    let id = flow.begin(Capability::Available).unwrap();
+    assert_eq!(flow.ingest(id, FIRST), Progress::Accepted);
+    assert_eq!(flow.worker_exited(id, WorkerExit::Unconfirmed), Completion::WaitingForExit);
+    assert!(flow.challenge().is_none());
+    assert_eq!(flow.ingest(id, SECOND), Progress::Ignored);
+    assert_eq!(flow.refresh(), Err(SessionError::EnrollmentActive));
+    assert_eq!(flow.begin(Capability::Available), Err(SessionError::EnrollmentActive));
+    assert_eq!(flow.worker_exited(id, WorkerExit::NotStarted(BackendError::Cancelled)), Completion::WaitingForExit);
+    assert_eq!(flow.worker_exited(id, WorkerExit::Reaped(Err(BackendError::Unknown))), Completion::Reconciled);
+    assert_eq!(flow.session().enrollment_phase(), Phase::Failed(BackendError::Unknown));
+}
+
+#[test]
+fn never_started_worker_reconciles_without_claiming_success() {
+    let mut flow = flow(BackendState::NeedsLogin);
+    let id = flow.begin(Capability::Available).unwrap();
+    assert_eq!(flow.worker_exited(id, WorkerExit::NotStarted(BackendError::PermissionDenied)), Completion::Reconciled);
+    assert_eq!(flow.session().enrollment_phase(), Phase::Failed(BackendError::PermissionDenied));
+    assert!(flow.challenge().is_none());
 }

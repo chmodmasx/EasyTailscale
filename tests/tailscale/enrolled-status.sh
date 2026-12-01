@@ -31,6 +31,8 @@ with open(sys.argv[1]) as source:
         raise SystemExit("test binary missing")
 PY
 )"
+install -m 0755 "$test_bin" "$work/adapter-tests"
+install -m 0755 "$control" "$work/testcontrol"
 docker pull "$upstream"
 docker pull "$runtime"
 if [[ "$desktop_mode" == desktop ]]; then
@@ -47,6 +49,11 @@ else:
     raise SystemExit("desktop test binary missing")
 PY
 )"
+  # Cargo builds under umask 077; do not bind-mount private build outputs.
+  # Stage disposable, readable/executable copies only, no host mode changes.
+  install -m 0755 target/debug/easy-tailscale-app "$work/easy-tailscale-app"
+  install -m 0755 "$desktop_test" "$work/desktop-tests"
+  install -m 0755 tests/tailscale/capture-normal.sh "$work/capture-normal.sh"
   # Preparation only: runner network has working package access.
   # The actual fixture below remains --network none.
   docker build --network host --progress=plain -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests
@@ -55,9 +62,9 @@ PY
   mkdir -p "$evidence"
   chmod 0777 "$evidence"
   extra_mounts=(
-    --mount "type=bind,src=$(realpath target/debug/easy-tailscale-app),dst=/usr/local/bin/easy-tailscale-app,readonly"
-    --mount "type=bind,src=$desktop_test,dst=/usr/local/bin/desktop-tests,readonly"
-    --mount "type=bind,src=$(realpath tests/tailscale/capture-normal.sh),dst=/usr/local/bin/capture-normal.sh,readonly"
+    --mount "type=bind,src=$work/easy-tailscale-app,dst=/usr/local/bin/easy-tailscale-app,readonly"
+    --mount "type=bind,src=$work/desktop-tests,dst=/usr/local/bin/desktop-tests,readonly"
+    --mount "type=bind,src=$work/capture-normal.sh,dst=/usr/local/bin/capture-normal.sh,readonly"
     --mount "type=bind,src=$evidence,dst=/evidence"
   )
 fi
@@ -71,8 +78,8 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
   --security-opt no-new-privileges \
   --mount "type=bind,src=$work/tailscale,dst=/usr/bin/tailscale,readonly" \
   --mount "type=bind,src=$work/tailscaled,dst=/usr/bin/tailscaled,readonly" \
-  --mount "type=bind,src=$control,dst=/usr/local/bin/testcontrol,readonly" \
-  --mount "type=bind,src=$test_bin,dst=/usr/local/bin/adapter-tests,readonly" \
+  --mount "type=bind,src=$work/testcontrol,dst=/usr/local/bin/testcontrol,readonly" \
+  --mount "type=bind,src=$work/adapter-tests,dst=/usr/local/bin/adapter-tests,readonly" \
   "${extra_mounts[@]}" \
   --entrypoint /bin/bash "$runtime" -ec '
     export TS_NO_LOGS_NO_SUPPORT=true
@@ -124,10 +131,15 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
     for i in $(seq 1 50); do
       if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact enrolled_inventory --nocapture >/tmp/result.log 2>&1; then
         cat /tmp/result.log
-        if [[ -x /usr/local/bin/desktop-tests ]]; then
+        if [[ -f /usr/local/bin/desktop-tests ]]; then
           run_user() {
             setpriv --reuid=nobody --regid=nogroup --clear-groups -- "$@"
           }
+          for binary in /usr/local/bin/easy-tailscale-app /usr/local/bin/desktop-tests /usr/local/bin/capture-normal.sh; do
+            run_user test -r "$binary"
+            run_user test -x "$binary"
+          done
+          echo "Unprivileged desktop artifact permissions: PASS"
           run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reads_actual_devices --nocapture
           run_user mkdir -p /tmp/desktop-home
           run_user env HOME=/tmp/desktop-home xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/01-running.png

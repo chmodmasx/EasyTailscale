@@ -33,6 +33,8 @@ for library in libX11.so.6 libX11-xcb.so.1 libxcb.so.1 libXcursor.so.1 libXi.so.
     exit 1
   fi
 done
+test -r /usr/local/bin/easy-tailscale-app
+test -x /usr/local/bin/easy-tailscale-app
 ldd /usr/local/bin/easy-tailscale-app > /tmp/desktop-ldd.log
 if grep -F "not found" /tmp/desktop-ldd.log; then
   exit 1
