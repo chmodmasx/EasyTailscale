@@ -4,9 +4,10 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
-[dev-dependencies]
+[dependencies]
 easy-tailscale-core.workspace = true
 easy-tailscale-network.workspace = true
+easy-tailscale-devices.workspace = true
 
 [lints]
 workspace = true

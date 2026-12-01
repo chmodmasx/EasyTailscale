@@ -25,6 +25,7 @@ publish = false
 [workspace.dependencies]
 easy-tailscale-core = { path = "crates/core" }
 easy-tailscale-network = { path = "crates/network" }
+easy-tailscale-devices = { path = "crates/devices" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

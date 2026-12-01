@@ -1,7 +1,7 @@
 # Roadmap
 
 - M0: repository, domain boundaries and documentation (scaffold only).
-- M1a (in progress): initial dependency-free status and connection ports, serialized controller, deterministic cross-crate tests, lockfile and CI workflow. Initial enrollment lifecycle now separates authorization, approval, cancellation and final reconciliation. Additional domain tests and adapter composition remain; verify CI before closing M1a. No privileges.
+- M1a (in progress): initial dependency-free status and connection ports, serialized controller, deterministic cross-crate tests, lockfile and CI workflow. Initial enrollment lifecycle now separates authorization, approval, cancellation and final reconciliation. Profile-scoped inventory and connection/inventory composition are implemented. Enrollment worker integration and adapter composition remain; verify CI before closing M1a. No privileges.
 - M1b: minimal native Iced window, design tokens, native QR widget and theme/renderer feasibility; validate keyboard, scaling and accessibility limitations.
 - M2a: official daemon discovery, read-only status adapter, version fixtures and permission UX.
 - M2b: real QR/browser enrollment and safe connect/disconnect on isolated test machines; signed package installation feasibility; release-tagged compatibility and Personal-plan onboarding evidence.
@@ -12,4 +12,4 @@
 
 License choice and trademark review remain open. Do not release or use upstream logos while these questions remain unresolved.
 
-Continue M1a until validation gates pass; do not block the core on optional features, licensing review (before distribution), Headscale, or precise timed sharing. Feature availability requires tests. 
+Continue M1a until validation gates pass; do not block the core on optional features, licensing review (before distribution), Headscale, or precise timed sharing. Feature availability requires tests.

@@ -1,0 +1,52 @@
+name: KVM infrastructure
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/kvm.yml'
+      - 'tests/kvm/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check device and grant runner-local access
+        id: kvm
+        run: |
+          if [ ! -c /dev/kvm ]; then
+            echo "KVM: BLOCKED (device absent)" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! python3 -c 'import os; os.close(os.open("/dev/kvm", os.O_RDWR))'; then
+            if ! command -v setfacl >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends acl
+            fi
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          if python3 -c 'import os; os.close(os.open("/dev/kvm", os.O_RDWR))'; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "KVM: BLOCKED (device inaccessible)" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install QEMU
+        if: steps.kvm.outputs.ready == 'true'
+        run: |
+          if ! command -v qemu-system-x86_64 >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends qemu-system-x86
+          fi
+      - name: Boot synthetic guest
+        if: steps.kvm.outputs.ready == 'true'
+        run: python3 tests/kvm/boot.py

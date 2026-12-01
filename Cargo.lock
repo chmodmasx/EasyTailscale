@@ -7,6 +7,7 @@ name = "easy-tailscale-app"
 version = "0.1.0-alpha.0"
 dependencies = [
  "easy-tailscale-core",
+ "easy-tailscale-devices",
  "easy-tailscale-network",
 ]
 
@@ -32,6 +33,9 @@ version = "0.1.0-alpha.0"
 [[package]]
 name = "easy-tailscale-devices"
 version = "0.1.0-alpha.0"
+dependencies = [
+ "easy-tailscale-core",
+]
 
 [[package]]
 name = "easy-tailscale-diagnostics"
