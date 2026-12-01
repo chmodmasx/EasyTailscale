@@ -7,3 +7,5 @@ Dedicated installed-path integration tests are ignored during ordinary local tes
 Separate client_version and versions diagnostics expose only numeric release components and client development/unstable flags. They do not perform update checks, enable operations or determine compatibility. The installed-path integration tests cover both forms; results pending for the new candidate.
 
 The inventory module is an independent read-only observation contract, separate from status and version. It is not wired to the GUI until an enrolled test network is validated. It retains no raw JSON or keys and returns None rather than inventing an inventory for an unidentified scope.
+
+The observation module composes status and inventory from a single full response with a shared timestamp. Invalid inventory does not erase valid status. If the full command fails, a fresh minimal read can still report status without any inventory. No UI or mutation behavior is activated by this API.

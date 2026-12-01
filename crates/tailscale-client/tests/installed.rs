@@ -30,12 +30,9 @@ fn installed_cli_unregistered_daemon() {
     assert_eq!(status.connection_control, Capability::Unknown);
     assert!(status.profile.is_none());
     assert!(status.peers.is_empty());
-    assert!(
-        CliStatus
-            .inventory()
-            .expect("unregistered inventory")
-            .is_none()
-    );
+    let report = CliStatus.observe().expect("unregistered observation");
+    assert_eq!(report.status.state, BackendState::NeedsLogin);
+    assert!(report.inventory.expect("unregistered inventory").is_none());
     let versions = CliStatus
         .versions()
         .expect("real client and daemon versions");

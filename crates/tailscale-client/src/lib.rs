@@ -17,3 +17,8 @@ pub use version::{Release, VersionReport};
 mod inventory;
 #[cfg(all(feature = "cli", target_os = "linux"))]
 pub use inventory::{ObservedDevice, ObservedNetwork, ReportedPresence, decode_inventory};
+
+#[cfg(all(feature = "cli", target_os = "linux"))]
+mod observation;
+#[cfg(all(feature = "cli", target_os = "linux"))]
+pub use observation::{ReadObservation, decode_observation};

@@ -1,7 +1,6 @@
 //! Read-only, single-response observations. Never mutation authority.
 
 use std::collections::{BTreeSet, HashSet};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use easy_tailscale_core::BackendError;
 use serde::de::{MapAccess, Visitor};
@@ -9,9 +8,8 @@ use serde::{Deserialize, Deserializer};
 
 use crate::CliStatus;
 
-const LIMIT: usize = 8 * 1024 * 1024;
+pub(crate) const LIMIT: usize = 8 * 1024 * 1024;
 const MAX_PEERS: usize = 4096;
-const TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReportedPresence {
@@ -185,15 +183,8 @@ pub fn decode_inventory(
 }
 
 impl CliStatus {
-    /// Separate read from status/version diagnostics. Do not infer that
-    /// multiple CLI responses refer to the same profile or time.
+    /// Convenience for callers that only need the inventory.
     pub fn inventory(&self) -> Result<Option<ObservedNetwork>, BackendError> {
-        let bytes =
-            crate::command::read_cli(&["status", "--json", "--peers=true"], TIMEOUT, LIMIT)?;
-        let observed_at = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|_| BackendError::Unknown)?
-            .as_secs();
-        decode_inventory(&bytes, observed_at)
+        self.observe()?.inventory
     }
 }
