@@ -1,3 +1,5 @@
 # tailscale-client
 
 Initial Linux CLI read-only adapter behind feature `cli`. The command is fixed to /usr/bin/tailscale status --json --peers=false, with no PATH lookup, shell, sudo, environment secrets, or raw logging. Output and deadline are bounded; failure does not invent status. Only recognized backend state and coarse health are exposed. Provider identity, peers and mutation capability are deliberately withheld. Version compatibility, actual live CLI execution, profile source, worker and GUI wiring remain separate gates. The fixture CI uses an isolated, unregistered official daemon, without networking or production credentials.
+
+Dedicated installed-path integration tests are ignored during ordinary local tests and explicitly invoked in the isolated CI container. They exercise the actual fixed-path CLI/daemon chain without administrator privileges in the adapter process. No enrollment or peer inventory is implied.

@@ -2,7 +2,7 @@ name: M2a adapter candidate
 
 on:
   push:
-    branches: ['development/m2a-readonly']
+    branches: [main, 'development/m2a-readonly']
   workflow_dispatch:
 
 permissions:
@@ -49,3 +49,14 @@ jobs:
         env:
           EASYTAILSCALE_LIVE_STATUS_FILE: ${{ runner.temp }}/tailscale-status.json
         run: cargo +1.88.0 test --locked -p easy-tailscale-tailscale-client --features cli --test status isolated_daemon_status -- --ignored --nocapture
+  installed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Verify real installed-path adapter as unprivileged user
+        run: bash tests/tailscale/installed-status.sh
