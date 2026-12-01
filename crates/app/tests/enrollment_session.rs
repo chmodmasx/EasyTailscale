@@ -5,6 +5,10 @@ use easy_tailscale_authentication::Phase;
 use easy_tailscale_core::{BackendError, BackendState, Capability, ConnectionAction};
 use support::{Fake, snapshot};
 
+fn displayed_profile() -> easy_tailscale_core::Profile {
+    snapshot(BackendState::Running).profile.unwrap()
+}
+
 #[test]
 fn enrollment_excludes_connection_and_refresh_until_worker_exit() {
     let login = snapshot(BackendState::NeedsLogin);
@@ -20,7 +24,7 @@ fn enrollment_excludes_connection_and_refresh_until_worker_exit() {
     assert!(session.current().is_none());
     assert_eq!(session.refresh(), Err(SessionError::EnrollmentActive));
     assert_eq!(
-        session.change(ConnectionAction::Disconnect),
+        session.change(&displayed_profile(), ConnectionAction::Disconnect),
         Err(SessionError::EnrollmentActive)
     );
     assert!(session.challenge_ready(id));
@@ -35,7 +39,11 @@ fn enrollment_excludes_connection_and_refresh_until_worker_exit() {
         }
     );
     assert_eq!(session.current().unwrap().state, BackendState::Running);
-    assert!(session.change(ConnectionAction::Disconnect).is_ok());
+    assert!(
+        session
+            .change(&displayed_profile(), ConnectionAction::Disconnect)
+            .is_ok()
+    );
 }
 
 #[test]
@@ -94,7 +102,7 @@ fn changed_profile_requires_explicit_acknowledgement() {
     assert!(session.review_required());
     assert!(session.inventory().is_empty());
     assert_eq!(
-        session.change(ConnectionAction::Disconnect),
+        session.change(&displayed_profile(), ConnectionAction::Disconnect),
         Err(SessionError::ProfileReviewRequired)
     );
     session.acknowledge_profile(&expected).unwrap();
@@ -115,4 +123,31 @@ fn failed_final_observation_clears_current_status() {
     assert_eq!(session.enrollment_phase(), Phase::Unconfirmed);
     assert!(session.current().is_none());
     assert!(session.inventory().is_empty());
+}
+
+#[test]
+fn unknown_final_profile_keeps_review_gate_after_next_refresh() {
+    let login = snapshot(BackendState::NeedsLogin);
+    let mut changed = snapshot(BackendState::Running);
+    changed.profile.as_mut().unwrap().id = "profile-b".into();
+    let expected = changed.profile.clone().unwrap();
+    let mut session = Session::new(Fake::new(vec![
+        Ok(login.clone()),
+        Ok(login),
+        Err(BackendError::Timeout),
+        Ok(changed.clone()),
+        Ok(changed),
+    ]));
+    session.refresh().unwrap();
+    let id = session.begin_enrollment(Capability::Available).unwrap();
+    assert!(session.finish_enrollment(id, Ok(())));
+    assert!(session.review_required());
+    session.refresh().unwrap();
+    assert!(session.inventory().is_empty());
+    assert_eq!(
+        session.change(&expected, ConnectionAction::Disconnect),
+        Err(SessionError::ProfileReviewRequired)
+    );
+    session.acknowledge_profile(&expected).unwrap();
+    assert!(!session.review_required());
 }

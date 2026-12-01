@@ -8,6 +8,10 @@ use easy_tailscale_devices::InventoryError;
 use easy_tailscale_network::Rejection;
 use support::{Fake, snapshot};
 
+fn displayed_profile() -> easy_tailscale_core::Profile {
+    snapshot(BackendState::Running).profile.unwrap()
+}
+
 fn populated(state: BackendState) -> easy_tailscale_core::Snapshot {
     let mut status = snapshot(state);
     status.peers.push(Peer {
@@ -54,7 +58,7 @@ fn inventory_failure_does_not_break_connection_control() {
     assert!(session.inventory().is_empty());
     assert_eq!(
         session
-            .change(ConnectionAction::Disconnect)
+            .change(&displayed_profile(), ConnectionAction::Disconnect)
             .unwrap()
             .command,
         Ok(())
@@ -73,7 +77,7 @@ fn rejected_mutation_still_updates_visible_profile() {
     ]));
     session.refresh().unwrap();
     assert_eq!(
-        session.change(ConnectionAction::Disconnect),
+        session.change(&displayed_profile(), ConnectionAction::Disconnect),
         Err(SessionError::Connection(Rejection::ProfileChanged))
     );
     assert_eq!(session.inventory().profile().unwrap().id, "profile-b");
@@ -87,8 +91,28 @@ fn failed_post_command_reconciliation_clears_inventory() {
         Err(BackendError::Unavailable),
     ]));
     session.refresh().unwrap();
-    let outcome = session.change(ConnectionAction::Disconnect).unwrap();
+    let outcome = session.change(&displayed_profile(), ConnectionAction::Disconnect).unwrap();
     assert_eq!(outcome.reconciliation, Err(BackendError::Unavailable));
     assert!(session.inventory().is_empty());
     assert!(session.current().is_none());
+}
+
+#[test]
+fn stale_ui_intent_cannot_target_a_different_profile() {
+    let mut changed = populated(BackendState::Running);
+    changed.profile.as_mut().unwrap().id = "profile-b".into();
+    let mut session = Session::new(Fake::new(vec![
+        Ok(populated(BackendState::Running)),
+        Ok(changed),
+    ]));
+    session.refresh().unwrap();
+    session.refresh().unwrap();
+    assert_eq!(
+        session.change(&displayed_profile(), ConnectionAction::Disconnect),
+        Err(SessionError::SnapshotChanged)
+    );
+    assert_eq!(
+        session.current().unwrap().profile.as_ref().unwrap().id,
+        "profile-b"
+    );
 }

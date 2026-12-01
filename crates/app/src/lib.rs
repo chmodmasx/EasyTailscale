@@ -146,14 +146,18 @@ impl<B: StatusSource> Session<B> {
             .network
             .refresh()
             .and_then(|()| self.network.current().cloned().ok_or(BackendError::Unknown));
-        let changed = reconciled
-            .as_ref()
-            .is_ok_and(|snapshot| previous.is_some() && snapshot.profile != previous);
+        let review = previous.as_ref().is_some_and(|expected| {
+            reconciled
+                .as_ref()
+                .ok()
+                .and_then(Snapshot::identified_profile)
+                != Some(expected)
+        });
         if !self.enrollment.finish(id, command, reconciled) {
             return false;
         }
         self.active = None;
-        self.review_required = changed || self.enrollment.phase() == Phase::ReviewProfile;
+        self.review_required = review || self.enrollment.phase() == Phase::ReviewProfile;
         self.sync_inventory();
         true
     }
@@ -189,8 +193,21 @@ impl<B: StatusSource> Session<B> {
 }
 
 impl<B: StatusSource + ConnectionControl> Session<B> {
-    pub fn change(&mut self, action: ConnectionAction) -> Result<Outcome, SessionError> {
+    /// Bind a user intent to the profile that was displayed when it was made.
+    pub fn change(
+        &mut self,
+        expected: &Profile,
+        action: ConnectionAction,
+    ) -> Result<Outcome, SessionError> {
         self.ensure_mutation_allowed()?;
+        if self
+            .network
+            .current()
+            .and_then(Snapshot::identified_profile)
+            != Some(expected)
+        {
+            return Err(SessionError::SnapshotChanged);
+        }
         let result = self.network.change(action);
         self.sync_inventory();
         result.map_err(SessionError::Connection)
