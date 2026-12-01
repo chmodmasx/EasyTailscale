@@ -1,6 +1,8 @@
 //! Read-only composition between the daemon adapter and presentation.
 
-use easy_tailscale_tailscale_client::{CliStatus, ObservedDevice, ReadObservation, ReportedPresence};
+use easy_tailscale_tailscale_client::{
+    CliStatus, ObservedDevice, ReadObservation, ReportedPresence,
+};
 use easy_tailscale_ui::{DaemonReport, DeviceList, DeviceRow, Presence, StatusReport};
 
 fn row(device: ObservedDevice) -> DeviceRow {
@@ -60,11 +62,13 @@ mod tests {
 
     #[test]
     fn malformed_inventory_preserves_status() {
-        let report = project(
-            decode_observation(br#"{"BackendState":"Running","Peer":[]}"#, 1).unwrap(),
-        );
+        let report =
+            project(decode_observation(br#"{"BackendState":"Running","Peer":[]}"#, 1).unwrap());
         assert_eq!(report.state, BackendState::Running);
-        assert!(matches!(report.devices, Err(BackendError::MalformedResponse)));
+        assert!(matches!(
+            report.devices,
+            Err(BackendError::MalformedResponse)
+        ));
         assert!(report.visible_devices().is_none());
     }
 }

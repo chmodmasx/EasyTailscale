@@ -123,7 +123,10 @@ mod tests {
             health: Health::Unknown,
             observed_at: 1,
             devices: Ok(Some(DeviceList {
-                local: DeviceRow { name: "Synthetic local".into(), presence: Presence::Unknown },
+                local: DeviceRow {
+                    name: "Synthetic local".into(),
+                    presence: Presence::Unknown,
+                },
                 peers: Vec::new(),
             })),
         }
@@ -148,11 +151,17 @@ mod tests {
         assert!(!state.begin_read());
         state.update(Message::StatusRead(Ok(running_report())));
         assert!(!state.reading);
-        assert_eq!(
-            state.report,
-            Some(Ok(running_report()))
+        assert_eq!(state.report, Some(Ok(running_report())));
+        assert!(
+            state
+                .report
+                .as_ref()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .visible_devices()
+                .is_some()
         );
-        assert!(state.report.as_ref().unwrap().as_ref().unwrap().visible_devices().is_some());
         assert!(state.begin_read());
         assert!(state.report.is_none());
         state.update(Message::StatusRead(Err(BackendError::Unavailable)));
