@@ -1,0 +1,61 @@
+name: M2a adapter candidate
+
+on:
+  push:
+    branches: ['development/m2a-readonly']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - name: Resolve added adapter dependencies
+        run: |
+          cargo +1.88.0 update --workspace
+          sha256sum Cargo.lock
+          echo LOCKFILE_BEGIN
+          cat Cargo.lock
+          echo LOCKFILE_END
+      - name: Format candidate
+        run: |
+          cargo +1.88.0 fmt --all
+          git diff -- '*.rs'
+      - name: Run core regression
+        run: cargo +1.88.0 test --locked --workspace --no-default-features
+      - name: Check adapter
+        run: cargo +1.88.0 clippy --locked -p easy-tailscale-tailscale-client --features cli --all-targets -- -D warnings
+      - name: Adapter contract tests
+        run: cargo +1.88.0 test --locked -p easy-tailscale-tailscale-client --features cli
+      - name: Export candidate lockfile
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: m2a-candidate-lock
+          path: Cargo.lock
+          retention-days: 7
+  upstream:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Rust and resolve candidate
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal
+          cargo +1.88.0 update --workspace
+      - name: Read actual unregistered daemon without network access
+        run: bash tests/tailscale/read-status.sh
+      - name: Decode actual isolated status
+        env:
+          EASYTAILSCALE_LIVE_STATUS_FILE: ${{ runner.temp }}/tailscale-status.json
+        run: cargo +1.88.0 test --locked -p easy-tailscale-tailscale-client --features cli --test status isolated_daemon_status -- --nocapture

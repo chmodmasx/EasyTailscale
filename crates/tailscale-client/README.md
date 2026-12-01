@@ -1,5 +1,3 @@
 # tailscale-client
 
-Adapter boundary for the official Tailscale CLI and versioned LocalAPI; no UI.
-
-Status: reserved module; no functional implementation yet.
+Initial Linux CLI read-only adapter behind feature `cli`. The command is fixed to /usr/bin/tailscale status --json --peers=false, with no PATH lookup, shell, sudo, environment secrets, or raw logging. Output and deadline are bounded; failure does not invent status. Only recognized backend state and coarse health are exposed. Provider identity, peers and mutation capability are deliberately withheld. Version compatibility, actual live CLI execution, profile source, worker and GUI wiring remain separate gates. The fixture CI uses an isolated, unregistered official daemon, without networking or production credentials.

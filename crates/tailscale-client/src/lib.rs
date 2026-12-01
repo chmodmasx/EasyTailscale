@@ -1,3 +1,9 @@
-//! Adapter boundary for the official Tailscale CLI and versioned LocalAPI; no UI.
-//!
-//! Reserved boundary; no functional implementation yet.
+//! Local read-only adapter; no mutation or privileged operations.
+
+#[cfg(all(feature = "cli", target_os = "linux"))]
+mod command;
+#[cfg(all(feature = "cli", target_os = "linux"))]
+mod status;
+
+#[cfg(all(feature = "cli", target_os = "linux"))]
+pub use status::{CliStatus, decode_status};
