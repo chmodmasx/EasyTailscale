@@ -94,7 +94,10 @@ impl<B: StatusSource> Session<B> {
     /// Compare the displayed observation with a new daemon read before
     /// allowing the adapter to start. Capability must be verified by the
     /// future adapter; the worker must independently recheck its scope.
-    pub fn begin_enrollment(&mut self, capability: Capability) -> Result<OperationId, SessionError> {
+    pub fn begin_enrollment(
+        &mut self,
+        capability: Capability,
+    ) -> Result<OperationId, SessionError> {
         self.ensure_mutation_allowed()?;
         let previous = self.network.current().ok_or(SessionError::NoFreshStatus)?;
         let expected_profile = previous.profile.clone();
@@ -130,7 +133,11 @@ impl<B: StatusSource> Session<B> {
 
     /// Call only after the matching worker has stopped. Re-read the daemon
     /// here, rather than trusting a stale status carried in a callback.
-    pub fn finish_enrollment(&mut self, id: OperationId, command: Result<(), BackendError>) -> bool {
+    pub fn finish_enrollment(
+        &mut self,
+        id: OperationId,
+        command: Result<(), BackendError>,
+    ) -> bool {
         if self.active != Some(id) {
             return false;
         }
@@ -156,7 +163,12 @@ impl<B: StatusSource> Session<B> {
     pub fn acknowledge_profile(&mut self, expected: &Profile) -> Result<(), SessionError> {
         self.ensure_idle()?;
         self.refresh_inner().map_err(SessionError::Backend)?;
-        if self.network.current().and_then(Snapshot::identified_profile) != Some(expected) {
+        if self
+            .network
+            .current()
+            .and_then(Snapshot::identified_profile)
+            != Some(expected)
+        {
             return Err(SessionError::SnapshotChanged);
         }
         self.review_required = false;
