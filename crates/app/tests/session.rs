@@ -91,7 +91,9 @@ fn failed_post_command_reconciliation_clears_inventory() {
         Err(BackendError::Unavailable),
     ]));
     session.refresh().unwrap();
-    let outcome = session.change(&displayed_profile(), ConnectionAction::Disconnect).unwrap();
+    let outcome = session
+        .change(&displayed_profile(), ConnectionAction::Disconnect)
+        .unwrap();
     assert_eq!(outcome.reconciliation, Err(BackendError::Unavailable));
     assert!(session.inventory().is_empty());
     assert!(session.current().is_none());
