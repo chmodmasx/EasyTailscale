@@ -46,12 +46,18 @@ timeout 150s docker run --rm --network none --cap-drop ALL \
   --entrypoint /bin/bash "$runtime" -ec '
     export TS_NO_LOGS_NO_SUPPORT=true
     export LANG=C
+    # Upstream integration harness explicitly assumes networking in tests.
+    # This setting belongs only to this disposable --network none fixture.
+    export TS_ASSUME_NETWORK_UP_FOR_TEST=1
+    export TS_PANIC_IF_HIT_MAIN_CONTROL=1
+    export TS_DISABLE_PORTMAPPER=1
+    export TS_NETCHECK_GENERATE_204_URL=http://127.0.0.1:18080/generate_204
     /usr/local/bin/testcontrol >/tmp/control.log 2>&1 &
     control=$!
-    mkdir -p /var/run/tailscale
-    /usr/bin/tailscaled --tun=userspace-networking --port=0 --state=mem: >/tmp/a.log 2>&1 &
+    mkdir -p /var/run/tailscale /tmp/node-a /tmp/node-b
+    /usr/bin/tailscaled --tun=userspace-networking --port=0 --statedir=/tmp/node-a --state=mem: >/tmp/a.log 2>&1 &
     a=$!
-    /usr/bin/tailscaled --tun=userspace-networking --port=0 --state=mem: --socket=/tmp/b.sock >/tmp/b.log 2>&1 &
+    /usr/bin/tailscaled --tun=userspace-networking --port=0 --statedir=/tmp/node-b --state=mem: --socket=/tmp/b.sock >/tmp/b.log 2>&1 &
     b=$!
     trap "kill $a $b $control 2>/dev/null || true; wait $a $b $control 2>/dev/null || true" EXIT
     ready=false
@@ -66,9 +72,21 @@ timeout 150s docker run --rm --network none --cap-drop ALL \
     done
     test "$ready" = true
     echo "Both isolated daemon sockets ready"
-    /usr/bin/tailscale up --login-server=http://127.0.0.1:18080 --hostname=fixture-a --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-a.log 2>&1
+    failure() {
+      echo "Fixture stage failed: $1" >&2
+      for file in /tmp/a.log /tmp/b.log /tmp/control.log /tmp/up-a.log /tmp/up-b.log; do
+        [[ -f "$file" ]] || continue
+        # Only fixed diagnostic categories; never print raw logs.
+        for category in "network down" "paused" "connection refused" "deadline exceeded" "panic:" "permission denied" "no route to host" "register" "netmap"; do
+          count="$(grep -icF "$category" "$file" || true)"
+          printf "%s: %s = %s\n" "${file##*/}" "$category" "$count"
+        done
+      done
+      exit 1
+    }
+    /usr/bin/tailscale up --login-server=http://127.0.0.1:18080 --hostname=fixture-a --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-a.log 2>&1 || failure enrollment-a
     echo "Fixture node A enrolled"
-    /usr/bin/tailscale --socket=/tmp/b.sock up --login-server=http://127.0.0.1:18080 --hostname=fixture-b --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-b.log 2>&1
+    /usr/bin/tailscale --socket=/tmp/b.sock up --login-server=http://127.0.0.1:18080 --hostname=fixture-b --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-b.log 2>&1 || failure enrollment-b
     echo "Fixture node B enrolled"
     # Poll the typed assertion, not raw JSON or logs. Never print a failed payload.
     for i in $(seq 1 50); do
@@ -78,6 +96,5 @@ timeout 150s docker run --rm --network none --cap-drop ALL \
       fi
       sleep 0.2
     done
-    echo "Enrolled inventory assertion not satisfied within deadline" >&2
-    exit 1
+    failure inventory-assertion
   '
