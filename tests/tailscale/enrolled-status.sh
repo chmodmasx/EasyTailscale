@@ -65,8 +65,11 @@ timeout 150s docker run --rm --network none --cap-drop ALL \
       sleep 0.2
     done
     test "$ready" = true
+    echo "Both isolated daemon sockets ready"
     /usr/bin/tailscale up --login-server=http://127.0.0.1:18080 --hostname=fixture-a --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-a.log 2>&1
+    echo "Fixture node A enrolled"
     /usr/bin/tailscale --socket=/tmp/b.sock up --login-server=http://127.0.0.1:18080 --hostname=fixture-b --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-b.log 2>&1
+    echo "Fixture node B enrolled"
     # Poll the typed assertion, not raw JSON or logs. Never print a failed payload.
     for i in $(seq 1 50); do
       if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact enrolled_inventory --nocapture >/tmp/result.log 2>&1; then

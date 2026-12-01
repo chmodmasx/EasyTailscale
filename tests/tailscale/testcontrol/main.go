@@ -20,7 +20,7 @@ func main() {
     defer listener.Close()
     control := &testcontrol.Server{
         ExplicitBaseURL: "http://" + address,
-        DERPMap: &tailcfg.DERPMap{Regions: map[int]*tailcfg.DERPRegion{}},
+        DERPMap: &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{}},
         AllNodesSameUser: true,
         AllOnline: true,
         Logf: func(string, ...any) {},
