@@ -11,10 +11,11 @@ easy-tailscale-network.workspace = true
 easy-tailscale-devices.workspace = true
 
 easy-tailscale-ui = { workspace = true, optional = true }
+easy-tailscale-tailscale-client = { path = "../tailscale-client", optional = true, features = ["cli"] }
 
 [features]
 default = []
-desktop = ["dep:easy-tailscale-ui", "easy-tailscale-ui/desktop"]
+desktop = ["dep:easy-tailscale-ui", "easy-tailscale-ui/desktop", "dep:easy-tailscale-tailscale-client"]
 gpu = ["desktop", "easy-tailscale-ui/gpu"]
 
 [lints]

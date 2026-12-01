@@ -24,7 +24,9 @@ struct StatusDto {
 /// Unknown fields are ignored rather than retained (including AuthURL,
 /// user data and peer keys). Do not infer profile identity from status.
 pub fn decode_status(bytes: &[u8], observed_at: u64) -> Result<Snapshot, BackendError> {
-    if bytes.len() > MAX_STATUS_BYTES {
+    if bytes.len() > MAX_STATUS_BYTES
+        || bytes.iter().find(|byte| !byte.is_ascii_whitespace()) != Some(&b'{')
+    {
         return Err(BackendError::MalformedResponse);
     }
     let status: StatusDto =

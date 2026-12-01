@@ -1,4 +1,5 @@
 use crate::model::{Demo, Message, Page};
+use easy_tailscale_core::{BackendError, BackendState, Health};
 use easy_tailscale_design_system::{self as design, Palette};
 use iced::widget::{button, column, container, row, rule, space, text, toggler};
 use iced::{Alignment, Element, Fill};
@@ -12,8 +13,8 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
                 .color(palette.muted),
             container(
                 column![
-                    text("Backend integration pending").size(20),
-                    text("This development build does not read or change Tailscale yet.")
+                    text(status_label(state)).size(20),
+                    text(health_label(state))
                         .size(14)
                         .color(palette.muted),
                 ]
@@ -22,7 +23,8 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             .padding(20)
             .width(Fill)
             .style(move |_| design::card(palette.card)),
-            text("No device observations available")
+            button("Refresh status").on_press_maybe((!state.reading).then_some(Message::Refresh)),
+            text("Device inventory awaits verified profile identity.")
                 .size(15)
                 .color(palette.muted),
         ]
@@ -123,4 +125,36 @@ fn device<'a>(
     .spacing(12)
     .align_y(Alignment::Center)
     .into()
+}
+
+fn status_label(state: &Demo) -> &'static str {
+    if state.reading {
+        return "Reading local daemon…";
+    }
+    match state.report {
+        Some(Ok((backend, _))) => match backend {
+            BackendState::Running => "Tailscale reports Running",
+            BackendState::Stopped => "Tailscale stopped",
+            BackendState::NeedsLogin => "Sign-in required",
+            BackendState::NeedsMachineAuth => "Administrator approval required",
+            BackendState::Starting => "Tailscale starting",
+            BackendState::NoState | BackendState::Unknown => "Daemon state unknown",
+        },
+        Some(Err(BackendError::Missing)) => "Tailscale CLI not found",
+        Some(Err(BackendError::PermissionDenied)) => "Access denied",
+        Some(Err(BackendError::Timeout)) => "Daemon query timed out",
+        Some(Err(BackendError::MalformedResponse)) => "Invalid daemon response",
+        Some(Err(BackendError::Unsupported)) => "Unsupported local executable",
+        Some(Err(_)) => "Daemon status unavailable",
+        None => "No daemon observation",
+    }
+}
+
+fn health_label(state: &Demo) -> &'static str {
+    match state.report {
+        Some(Ok((_, Health::Healthy))) => "No known health problems reported. Read-only.",
+        Some(Ok((_, Health::Degraded))) => "Daemon reports a health problem. Read-only.",
+        Some(Ok((_, Health::Unknown))) => "Daemon health unknown. Read-only.",
+        _ => "No connection changes are performed.",
+    }
 }

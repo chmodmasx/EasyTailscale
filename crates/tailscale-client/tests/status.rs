@@ -42,6 +42,7 @@ fn malformed_or_ambiguous_status_is_rejected() {
     for raw in [
         "{}",
         "[]",
+        r#"["Running",null]"#,
         r#"{"BackendState":null}"#,
         r#"{"BackendState":""}"#,
         r#"{"BackendState":" "}"#,
@@ -61,8 +62,14 @@ fn malformed_or_ambiguous_status_is_rejected() {
 fn health_is_conservative() {
     for (raw, health) in [
         (r#"{"BackendState":"Running","Health":[]}"#, Health::Healthy),
-        (r#"{"BackendState":"Running","Health":["problem"]}"#, Health::Degraded),
-        (r#"{"BackendState":"Running","Health":null}"#, Health::Unknown),
+        (
+            r#"{"BackendState":"Running","Health":["problem"]}"#,
+            Health::Degraded,
+        ),
+        (
+            r#"{"BackendState":"Running","Health":null}"#,
+            Health::Unknown,
+        ),
         (r#"{"BackendState":"Running"}"#, Health::Unknown),
     ] {
         assert_eq!(decode_status(raw.as_bytes(), 0).unwrap().health, health);
@@ -80,10 +87,9 @@ fn oversized_json_rejected() {
 /// CI supplies the real response of an unregistered, isolated upstream daemon.
 /// No fixture generated from a private tailnet is accepted here.
 #[test]
+#[ignore = "requires isolated upstream daemon fixture"]
 fn isolated_daemon_status() {
-    let Ok(path) = std::env::var("EASYTAILSCALE_LIVE_STATUS_FILE") else {
-        return;
-    };
+    let path = std::env::var("EASYTAILSCALE_LIVE_STATUS_FILE").expect("isolated fixture required");
     let bytes = std::fs::read(path).unwrap();
     let status = decode_status(&bytes, 1).unwrap();
     assert_eq!(status.state, BackendState::NeedsLogin);

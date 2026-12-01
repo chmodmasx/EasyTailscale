@@ -1,5 +1,8 @@
-//! Local demo presentation state. No operational networking.
+//! Presentation state. Normal mode accepts only a redacted daemon report.
+use easy_tailscale_core::{BackendError, BackendState, Health};
 use iced::{theme::Mode, widget::qr_code};
+
+pub type StatusReport = Result<(BackendState, Health), BackendError>;
 
 pub const SAMPLE: &str = "https://example.invalid/easy-tailscale-smoke";
 
@@ -22,6 +25,8 @@ pub enum Message {
     SystemTheme(Mode),
     Navigate(Page),
     Connected(bool),
+    Refresh,
+    StatusRead(StatusReport),
 }
 
 pub struct Demo {
@@ -31,6 +36,8 @@ pub struct Demo {
     pub page: Page,
     pub connected: bool,
     pub data: qr_code::Data,
+    pub report: Option<StatusReport>,
+    pub reading: bool,
 }
 
 impl Demo {
@@ -63,6 +70,8 @@ impl Demo {
             system_dark: false,
             page,
             connected: true,
+            report: None,
+            reading: false,
             data: qr_code::Data::new(SAMPLE).expect("fixed synthetic QR"),
         }
     }
@@ -75,6 +84,15 @@ impl Demo {
         }
     }
 
+    pub fn begin_read(&mut self) -> bool {
+        if self.preview || self.reading {
+            return false;
+        }
+        self.report = None;
+        self.reading = true;
+        true
+    }
+
     pub fn update(&mut self, message: Message) {
         match message {
             Message::Theme(choice) => self.choice = choice,
@@ -83,7 +101,11 @@ impl Demo {
             }
             Message::Navigate(page) if self.preview || page == Page::Devices => self.page = page,
             Message::Connected(value) if self.preview => self.connected = value,
-            Message::Navigate(_) | Message::Connected(_) => {}
+            Message::StatusRead(report) if self.reading && !self.preview => {
+                self.report = Some(report);
+                self.reading = false;
+            }
+            Message::Navigate(_) | Message::Connected(_) | Message::Refresh | Message::StatusRead(_) => {}
         }
     }
 }
@@ -102,6 +124,28 @@ mod tests {
         state.update(Message::Navigate(Page::Enrollment));
         assert!(!state.connected);
         assert_eq!(state.page, Page::Devices);
+    }
+
+    #[test]
+    fn normal_read_is_serialized_and_failure_clears_old_status() {
+        let mut state = Demo::new(false);
+        assert!(state.begin_read());
+        assert!(!state.begin_read());
+        state.update(Message::StatusRead(Ok((BackendState::Running, Health::Unknown))));
+        assert!(!state.reading);
+        assert_eq!(state.report, Some(Ok((BackendState::Running, Health::Unknown))));
+        assert!(state.begin_read());
+        assert!(state.report.is_none());
+        state.update(Message::StatusRead(Err(BackendError::Unavailable)));
+        assert_eq!(state.report, Some(Err(BackendError::Unavailable)));
+    }
+
+    #[test]
+    fn preview_never_starts_or_accepts_real_status() {
+        let mut state = Demo::with_choice(ThemeChoice::System, Page::Devices);
+        assert!(!state.begin_read());
+        state.update(Message::StatusRead(Err(BackendError::Missing)));
+        assert!(state.report.is_none());
     }
 
     #[test]

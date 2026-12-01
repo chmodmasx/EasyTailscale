@@ -2,12 +2,13 @@ name: Desktop GUI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'development/m2a-readonly']
     paths:
       - 'tests/iced-smoke/**'
       - 'crates/ui/**'
       - 'crates/design-system/**'
       - 'crates/app/**'
+      - 'crates/tailscale-client/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/iced-smoke.yml'

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
-image="tailscale/tailscale:v1.104.7"
+image="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 docker pull "$image"
 docker image inspect --format '{{index .RepoDigests 0}}' "$image"
 timeout 35s docker run --rm --network none --cap-drop ALL \

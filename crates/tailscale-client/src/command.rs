@@ -85,8 +85,13 @@ mod tests {
     #[test]
     fn successful_output() {
         assert_eq!(
-            read(Path::new("/usr/bin/printf"), &["hello"], Duration::from_secs(2), 16)
-                .unwrap(),
+            read(
+                Path::new("/usr/bin/printf"),
+                &["hello"],
+                Duration::from_secs(2),
+                16
+            )
+            .unwrap(),
             b"hello"
         );
     }
@@ -102,7 +107,12 @@ mod tests {
     #[test]
     fn timeout_kills_the_cli() {
         assert_eq!(
-            read(Path::new("/usr/bin/sleep"), &["5"], Duration::from_millis(50), 16),
+            read(
+                Path::new("/usr/bin/sleep"),
+                &["5"],
+                Duration::from_millis(50),
+                16
+            ),
             Err(BackendError::Timeout)
         );
     }
@@ -118,7 +128,12 @@ mod tests {
     #[test]
     fn missing_executable_is_distinct() {
         assert_eq!(
-            read(Path::new("/nonexistent/easy-tailscale-test"), &[], Duration::from_secs(2), 16),
+            read(
+                Path::new("/nonexistent/easy-tailscale-test"),
+                &[],
+                Duration::from_secs(2),
+                16
+            ),
             Err(BackendError::Missing)
         );
     }
