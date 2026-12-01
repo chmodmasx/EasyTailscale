@@ -5,7 +5,10 @@ on:
     branches: ['development/m2a-readonly']
     paths:
       - 'tests/tailscale/testcontrol/**'
-      - 'tests/tailscale/enrolled-status.sh'
+      - 'tests/tailscale/**'
+      - 'crates/app/**'
+      - 'crates/ui/**'
+      - 'crates/design-system/**'
       - 'crates/tailscale-client/**'
       - '.github/workflows/enrolled-fixture.yml'
   workflow_dispatch:
@@ -39,3 +42,43 @@ jobs:
         run: rustup toolchain install 1.88.0 --profile minimal
       - name: Run two official daemons in a network-isolated container
         run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture"
+  desktop-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Checkout exact upstream fixture source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: tailscale/tailscale
+          ref: cbc74fe48ef1b1649f69a4d9a602319427e25102
+          path: upstream-test-source
+          persist-credentials: false
+      - name: Build isolated upstream testcontrol wrapper
+        run: |
+          python3 tests/tailscale/testcontrol/prepare.py upstream-test-source
+          mkdir -p upstream-test-source/cmd/easy-fixture
+          cp tests/tailscale/testcontrol/main.go upstream-test-source/cmd/easy-fixture/main.go
+          cd upstream-test-source
+          GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Run two official daemons in a network-isolated container
+        run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop
+      - name: Upload normal-mode desktop evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-desktop-evidence
+          path: ${{ runner.temp }}/live-desktop-evidence/*.png
+          if-no-files-found: warn
+          retention-days: 7

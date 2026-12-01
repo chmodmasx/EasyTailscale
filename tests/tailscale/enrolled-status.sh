@@ -4,6 +4,8 @@
 set -euo pipefail
 umask 077
 control="$(realpath "$1")"
+desktop_mode="${2:-}"
+extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
 work="$(mktemp -d)"
@@ -31,18 +33,45 @@ PY
 )"
 docker pull "$upstream"
 docker pull "$runtime"
+if [[ "$desktop_mode" == desktop ]]; then
+  cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
+  cargo +1.88.0 test --locked -p easy-tailscale-app --features desktop --test live_desktop --no-run --message-format=json > "$work/desktop-build.json"
+  desktop_test="$(python3 - "$work/desktop-build.json" <<'PY'
+import json, sys
+for line in open(sys.argv[1]):
+    value = json.loads(line)
+    if value.get("reason") == "compiler-artifact" and value.get("target", {}).get("name") == "live_desktop" and value.get("executable"):
+        print(value["executable"])
+        break
+else:
+    raise SystemExit("desktop test binary missing")
+PY
+)"
+  docker build -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests/tailscale
+  runtime=easy-tailscale-desktop-ci
+  evidence="$RUNNER_TEMP/live-desktop-evidence"
+  mkdir -p "$evidence"
+  chmod 0777 "$evidence"
+  extra_mounts=(
+    --mount "type=bind,src=$(realpath target/debug/easy-tailscale-app),dst=/usr/local/bin/easy-tailscale-app,readonly"
+    --mount "type=bind,src=$desktop_test,dst=/usr/local/bin/desktop-tests,readonly"
+    --mount "type=bind,src=$(realpath tests/tailscale/capture-normal.sh),dst=/usr/local/bin/capture-normal.sh,readonly"
+    --mount "type=bind,src=$evidence,dst=/evidence"
+  )
+fi
 source_container="$(docker create "$upstream")"
 docker cp "$source_container:/usr/local/bin/tailscale" "$work/tailscale"
 docker cp "$source_container:/usr/local/bin/tailscaled" "$work/tailscaled"
 chmod 755 "$work/tailscale" "$work/tailscaled"
 sudo chown root:root "$work/tailscale" "$work/tailscaled"
-timeout 150s docker run --rm --network none --cap-drop ALL \
+timeout 210s docker run --rm --network none --cap-drop ALL \
   --cap-add SETUID --cap-add SETGID --cap-add CHOWN --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges \
   --mount "type=bind,src=$work/tailscale,dst=/usr/bin/tailscale,readonly" \
   --mount "type=bind,src=$work/tailscaled,dst=/usr/bin/tailscaled,readonly" \
   --mount "type=bind,src=$control,dst=/usr/local/bin/testcontrol,readonly" \
   --mount "type=bind,src=$test_bin,dst=/usr/local/bin/adapter-tests,readonly" \
+  "${extra_mounts[@]}" \
   --entrypoint /bin/bash "$runtime" -ec '
     export TS_NO_LOGS_NO_SUPPORT=true
     export LANG=C
@@ -93,6 +122,23 @@ timeout 150s docker run --rm --network none --cap-drop ALL \
     for i in $(seq 1 50); do
       if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact enrolled_inventory --nocapture >/tmp/result.log 2>&1; then
         cat /tmp/result.log
+        if [[ -x /usr/local/bin/desktop-tests ]]; then
+          run_user() {
+            setpriv --reuid=nobody --regid=nogroup --clear-groups -- "$@"
+          }
+          run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reads_actual_devices --nocapture
+          run_user xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/01-running.png
+          kill "$a"
+          wait "$a" || true
+          run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reports_daemon_unavailable --nocapture
+          run_user xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/02-unavailable.png
+          if cmp -s /evidence/01-running.png /evidence/02-unavailable.png; then
+            echo "Unexpected identical normal-mode screenshots" >&2
+            exit 1
+          fi
+          chmod a+r /evidence/*.png
+          echo "Normal-mode desktop screenshots captured before and after daemon shutdown"
+        fi
         exit 0
       fi
       sleep 0.2
