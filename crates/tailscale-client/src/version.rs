@@ -61,9 +61,7 @@ fn release(value: &str) -> Option<Release> {
 }
 
 fn decode(bytes: &[u8], daemon_required: bool) -> Result<VersionReport, BackendError> {
-    if bytes.len() > LIMIT
-        || bytes.iter().find(|byte| !byte.is_ascii_whitespace()) != Some(&b'{')
-    {
+    if bytes.len() > LIMIT || bytes.iter().find(|byte| !byte.is_ascii_whitespace()) != Some(&b'{') {
         return Err(BackendError::MalformedResponse);
     }
     let dto: VersionDto =
@@ -71,7 +69,10 @@ fn decode(bytes: &[u8], daemon_required: bool) -> Result<VersionReport, BackendE
     let client = release(&dto.major_minor_patch).ok_or(BackendError::MalformedResponse)?;
     let daemon = match dto.daemon_long.as_deref() {
         Some(value) => {
-            let base = value.split('-').next().ok_or(BackendError::MalformedResponse)?;
+            let base = value
+                .split('-')
+                .next()
+                .ok_or(BackendError::MalformedResponse)?;
             Some(release(base).ok_or(BackendError::MalformedResponse)?)
         }
         None if daemon_required => return Err(BackendError::MalformedResponse),

@@ -30,7 +30,9 @@ fn installed_cli_unregistered_daemon() {
     assert_eq!(status.connection_control, Capability::Unknown);
     assert!(status.profile.is_none());
     assert!(status.peers.is_empty());
-    let versions = CliStatus.versions().expect("real client and daemon versions");
+    let versions = CliStatus
+        .versions()
+        .expect("real client and daemon versions");
     assert_eq!(versions.client, EXPECTED);
     assert_eq!(versions.daemon, Some(EXPECTED));
     assert_eq!(versions.same_release(), Some(true));
