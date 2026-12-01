@@ -8,8 +8,10 @@ use easy_tailscale_authentication::Phase;
 use easy_tailscale_core::{BackendError, BackendState, Capability};
 use support::{Fake, snapshot};
 
-const FIRST: &[u8] = br#"{"AuthURL":"https://login.tailscale.com/a/synthetic-first","BackendState":"NeedsLogin"}"#;
-const SECOND: &[u8] = br#"{"AuthURL":"https://login.tailscale.com/a/synthetic-second","BackendState":"NeedsLogin"}"#;
+const FIRST: &[u8] =
+    br#"{"AuthURL":"https://login.tailscale.com/a/synthetic-first","BackendState":"NeedsLogin"}"#;
+const SECOND: &[u8] =
+    br#"{"AuthURL":"https://login.tailscale.com/a/synthetic-second","BackendState":"NeedsLogin"}"#;
 const RUNNING: &[u8] = br#"{"BackendState":"Running"}"#;
 const APPROVAL: &[u8] = br#"{"BackendState":"NeedsMachineAuth"}"#;
 
@@ -31,7 +33,12 @@ fn replacement_and_approval_clear_challenge() {
     assert_eq!(flow.ingest(id, FIRST), Progress::Accepted);
     assert!(flow.challenge().unwrap().url().ends_with("synthetic-first"));
     assert_eq!(flow.ingest(id, SECOND), Progress::Accepted);
-    assert!(flow.challenge().unwrap().url().ends_with("synthetic-second"));
+    assert!(
+        flow.challenge()
+            .unwrap()
+            .url()
+            .ends_with("synthetic-second")
+    );
     assert_eq!(flow.ingest(id, APPROVAL), Progress::Accepted);
     assert!(flow.challenge().is_none());
     assert_eq!(flow.session().enrollment_phase(), Phase::AwaitingApproval);
@@ -61,7 +68,10 @@ fn parse_error_hides_challenge_but_preserves_gate() {
     assert_eq!(flow.ingest(id, SECOND), Progress::Ignored);
     assert_eq!(flow.refresh(), Err(SessionError::EnrollmentActive));
     assert!(flow.finish(id, Ok(())));
-    assert_eq!(flow.session().enrollment_phase(), Phase::Failed(BackendError::MalformedResponse));
+    assert_eq!(
+        flow.session().enrollment_phase(),
+        Phase::Failed(BackendError::MalformedResponse)
+    );
 }
 
 #[test]
@@ -74,14 +84,22 @@ fn cancel_rejects_late_challenges_and_reconciles_actual_state() {
     assert_eq!(flow.ingest(id, SECOND), Progress::Ignored);
     assert_eq!(flow.refresh(), Err(SessionError::EnrollmentActive));
     assert!(flow.finish(id, Err(BackendError::Cancelled)));
-    assert_eq!(flow.session().enrollment_phase(), Phase::Cancelled { observed: BackendState::Running });
+    assert_eq!(
+        flow.session().enrollment_phase(),
+        Phase::Cancelled {
+            observed: BackendState::Running
+        }
+    );
 }
 
 #[test]
 fn stale_worker_cannot_clear_next_challenge() {
     let login = snapshot(BackendState::NeedsLogin);
     let mut flow = EnrollmentFlow::new(Fake::new(vec![
-        Ok(login.clone()), Ok(login.clone()), Ok(login.clone()), Ok(login),
+        Ok(login.clone()),
+        Ok(login.clone()),
+        Ok(login.clone()),
+        Ok(login),
         Ok(snapshot(BackendState::Running)),
     ]));
     flow.refresh().unwrap();
@@ -92,7 +110,12 @@ fn stale_worker_cannot_clear_next_challenge() {
     assert_eq!(flow.ingest(first, FIRST), Progress::Ignored);
     assert!(!flow.finish(first, Ok(())));
     assert!(!flow.cancel(first));
-    assert!(flow.challenge().unwrap().url().ends_with("synthetic-second"));
+    assert!(
+        flow.challenge()
+            .unwrap()
+            .url()
+            .ends_with("synthetic-second")
+    );
     assert!(flow.finish(second, Ok(())));
     assert_eq!(flow.session().enrollment_phase(), Phase::Connected);
 }
@@ -103,7 +126,10 @@ fn truncated_eof_is_not_success() {
     let id = flow.begin(Capability::Available).unwrap();
     assert_eq!(flow.ingest(id, b"{\"BackendState\":"), Progress::Accepted);
     assert!(flow.finish(id, Ok(())));
-    assert_eq!(flow.session().enrollment_phase(), Phase::Failed(BackendError::MalformedResponse));
+    assert_eq!(
+        flow.session().enrollment_phase(),
+        Phase::Failed(BackendError::MalformedResponse)
+    );
 }
 
 #[test]
