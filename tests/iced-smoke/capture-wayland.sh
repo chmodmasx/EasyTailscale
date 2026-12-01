@@ -43,7 +43,7 @@ for theme in light dark; do
   for page in devices qr; do
     log="$output/$page-$theme-wayland.log"
     env -u DISPLAY WAYLAND_DEBUG=client EASYTAILSCALE_SMOKE_THEME="$theme" \
-      EASYTAILSCALE_SMOKE_PAGE="$page" "$binary" >"$log" 2>&1 &
+      EASYTAILSCALE_SMOKE_PAGE="$page" "$binary" --preview >"$log" 2>&1 &
     client=$!
     ready=false
     for _ in $(seq 1 100); do

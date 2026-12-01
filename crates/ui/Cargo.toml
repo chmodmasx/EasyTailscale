@@ -4,5 +4,14 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[dependencies]
+iced = { workspace = true, optional = true }
+easy-tailscale-design-system = { workspace = true, optional = true }
+
+[features]
+default = []
+desktop = ["dep:iced", "dep:easy-tailscale-design-system", "easy-tailscale-design-system/desktop"]
+gpu = ["desktop", "iced/wgpu"]
+
 [lints]
 workspace = true

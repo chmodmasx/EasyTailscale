@@ -1,5 +1,29 @@
-//! Application composition root (scaffold only).
+//! Application composition root.
 
+#[cfg(feature = "desktop")]
+fn main() -> std::process::ExitCode {
+    use std::process::ExitCode;
+
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let preview = match args.as_slice() {
+        [] => false,
+        [arg] if arg == "--preview" => true,
+        _ => {
+            eprintln!("Usage: easy-tailscale-app [--preview]");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match easy_tailscale_ui::run(preview) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Unable to start desktop: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(not(feature = "desktop"))]
 fn main() {
-    println!("EasyTailscale: development scaffold; no network operations implemented.");
+    println!("EasyTailscale: core build; enable the desktop feature for the GUI.");
 }

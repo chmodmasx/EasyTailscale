@@ -14,7 +14,7 @@ cleanup() {
 trap cleanup EXIT
 for theme in light dark; do
   for page in devices qr; do
-    EASYTAILSCALE_SMOKE_THEME="$theme" EASYTAILSCALE_SMOKE_PAGE="$page" "$binary" &
+    EASYTAILSCALE_SMOKE_THEME="$theme" EASYTAILSCALE_SMOKE_PAGE="$page" "$binary" --preview &
     pid=$!
     window=""
     for _ in $(seq 1 100); do

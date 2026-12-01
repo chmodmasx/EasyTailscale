@@ -20,11 +20,26 @@ jobs:
           persist-credentials: false
       - name: Install pinned baseline toolchain
         run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - name: Verify core graph has no registry dependencies
+        run: |
+          cargo +1.88.0 tree --workspace --no-default-features --locked --edges normal,build,dev --prefix none --format '{p}' | tee "$RUNNER_TEMP/core-tree.txt"
+          if grep -E '^([^ ]+) v[^ ]+
+        run: cargo +1.88.0 fmt --all -- --check
+      - name: Check
+        run: cargo +1.88.0 check --workspace --all-targets --locked --no-default-features
+      - name: Lint
+        run: cargo +1.88.0 clippy --workspace --all-targets --locked --no-default-features -- -D warnings
+      - name: Test
+        run: cargo +1.88.0 test --workspace --locked --no-default-features
+ "$RUNNER_TEMP/core-tree.txt"; then
+            echo 'Unexpected non-workspace dependency in core graph' >&2
+            exit 1
+          fi
       - name: Format
         run: cargo +1.88.0 fmt --all -- --check
       - name: Check
-        run: cargo +1.88.0 check --workspace --all-targets --locked --offline
+        run: cargo +1.88.0 check --workspace --all-targets --locked --no-default-features
       - name: Lint
-        run: cargo +1.88.0 clippy --workspace --all-targets --locked --offline -- -D warnings
+        run: cargo +1.88.0 clippy --workspace --all-targets --locked --no-default-features -- -D warnings
       - name: Test
-        run: cargo +1.88.0 test --workspace --locked --offline
+        run: cargo +1.88.0 test --workspace --locked --no-default-features

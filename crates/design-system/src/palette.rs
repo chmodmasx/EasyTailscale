@@ -1,4 +1,4 @@
-//! Candidate visual tokens; independent of the simulated view state.
+//! Shared visual tokens; independent of application state.
 
 use iced::theme::Palette as IcedPalette;
 use iced::widget::{button, container};

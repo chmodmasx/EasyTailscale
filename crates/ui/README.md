@@ -1,5 +1,3 @@
 # ui
 
-Iced presentation, navigation and view state; no direct daemon or privileged access.
-
-Status: reserved module; no functional implementation yet.
+Iced presentation and application-local view model. Feature `desktop` activates Iced; `gpu` adds wgpu. Normal startup explicitly reports pending backend integration, without fake network state. Explicit preview only exposes the synthetic inventory and QR. No daemon or privileged operations in this crate.

@@ -4,5 +4,12 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[dependencies]
+iced = { workspace = true, optional = true }
+
+[features]
+default = []
+desktop = ["dep:iced"]
+
 [lints]
 workspace = true

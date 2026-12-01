@@ -2,7 +2,8 @@ mod devices;
 mod enrollment;
 mod sidebar;
 
-use crate::{design, model::{Demo, Message, Page}};
+use crate::model::{Demo, Message, Page};
+use easy_tailscale_design_system as design;
 use iced::widget::{container, row, scrollable};
 use iced::{Element, Fill};
 

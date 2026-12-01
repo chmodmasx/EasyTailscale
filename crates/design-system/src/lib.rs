@@ -1,3 +1,6 @@
-//! Design tokens, theme, typography and reusable visual components.
-//!
-//! Reserved boundary; no functional implementation yet.
+//! Shared visual tokens and widget styles.
+
+#[cfg(feature = "desktop")]
+mod palette;
+#[cfg(feature = "desktop")]
+pub use palette::*;

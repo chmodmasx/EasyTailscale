@@ -10,5 +10,12 @@ easy-tailscale-core.workspace = true
 easy-tailscale-network.workspace = true
 easy-tailscale-devices.workspace = true
 
+easy-tailscale-ui = { workspace = true, optional = true }
+
+[features]
+default = []
+desktop = ["dep:easy-tailscale-ui", "easy-tailscale-ui/desktop"]
+gpu = ["desktop", "easy-tailscale-ui/gpu"]
+
 [lints]
 workspace = true

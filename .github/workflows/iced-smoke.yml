@@ -1,10 +1,15 @@
-name: Iced feasibility
+name: Desktop GUI
 
 on:
   push:
     branches: [main]
     paths:
       - 'tests/iced-smoke/**'
+      - 'crates/ui/**'
+      - 'crates/design-system/**'
+      - 'crates/app/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - '.github/workflows/iced-smoke.yml'
   workflow_dispatch:
 
@@ -31,39 +36,27 @@ jobs:
         run: rustup toolchain install 1.88.0 --profile minimal
       - name: Verify X11 keyboard runtime
         run: ldconfig -p | grep 'libxkbcommon-x11.so'
-      - name: Resolve candidate lockfile
-        working-directory: tests/iced-smoke
-        run: cargo +1.88.0 generate-lockfile
-      - name: Verify candidate resolution and export lockfile for review
-        working-directory: tests/iced-smoke
-        run: |
-          echo '2db434d64494d184a3a0751491a0b2edfe8341e77c1d366863d6276febca9b97  Cargo.lock' | sha256sum -c -
-          echo LOCKFILE_BEGIN
-          cat Cargo.lock
-          echo LOCKFILE_END
       - name: Compile actual GUI
         id: build
-        working-directory: tests/iced-smoke
-        run: cargo +1.88.0 build --locked
+        run: cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
       - name: Test presentation reducer
-        working-directory: tests/iced-smoke
-        run: cargo +1.88.0 test --locked
+        run: cargo +1.88.0 test --locked -p easy-tailscale-ui --features desktop
       - name: Capture real X11 windows and decode QR
         run: |
           mkdir -p "$RUNNER_TEMP/iced-evidence"
-          xvfb-run -a -s '-screen 0 1280x800x24' bash tests/iced-smoke/capture.sh tests/iced-smoke/target/debug/easy-tailscale-iced-smoke "$RUNNER_TEMP/iced-evidence"
+          xvfb-run -a -s '-screen 0 1280x800x24' bash tests/iced-smoke/capture.sh target/debug/easy-tailscale-app "$RUNNER_TEMP/iced-evidence"
       - name: Capture native Wayland client on nested Weston
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           mkdir -p "$RUNNER_TEMP/iced-evidence/wayland"
-          xvfb-run -a -s '-screen 0 1280x800x24' bash tests/iced-smoke/capture-wayland.sh tests/iced-smoke/target/debug/easy-tailscale-iced-smoke "$RUNNER_TEMP/iced-evidence/wayland"
+          xvfb-run -a -s '-screen 0 1280x800x24' bash tests/iced-smoke/capture-wayland.sh target/debug/easy-tailscale-app "$RUNNER_TEMP/iced-evidence/wayland"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: iced-feasibility-evidence
+          name: desktop-gui-evidence
           path: |
-            tests/iced-smoke/Cargo.lock
+            Cargo.lock
             ${{ runner.temp }}/iced-evidence/**/*
           if-no-files-found: warn
           retention-days: 7
@@ -83,11 +76,5 @@ jobs:
           sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev
       - name: Install candidate toolchain
         run: rustup toolchain install 1.88.0 --profile minimal
-      - name: Resolve candidate lockfile
-        working-directory: tests/iced-smoke
-        run: |
-          cargo +1.88.0 generate-lockfile
-          echo '2db434d64494d184a3a0751491a0b2edfe8341e77c1d366863d6276febca9b97  Cargo.lock' | sha256sum -c -
       - name: Compile wgpu feature
-        working-directory: tests/iced-smoke
-        run: cargo +1.88.0 build --locked --features gpu
+        run: cargo +1.88.0 build --locked -p easy-tailscale-app --features gpu

@@ -28,6 +28,10 @@ easy-tailscale-authentication = { path = "crates/authentication" }
 easy-tailscale-network = { path = "crates/network" }
 easy-tailscale-devices = { path = "crates/devices" }
 
+easy-tailscale-ui = { path = "crates/ui" }
+easy-tailscale-design-system = { path = "crates/design-system" }
+iced = { version = "=0.14.0", default-features = false, features = ["tiny-skia", "x11", "wayland", "thread-pool", "qr_code", "linux-theme-detection"] }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

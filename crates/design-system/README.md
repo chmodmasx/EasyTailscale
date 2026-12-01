@@ -1,5 +1,3 @@
 # design-system
 
-Design tokens, theme, typography and reusable visual components.
-
-Status: reserved module; no functional implementation yet.
+Reusable theme tokens, navigation styles, surfaces and theme-independent QR contrast. Optional desktop feature; no feature or daemon dependencies.

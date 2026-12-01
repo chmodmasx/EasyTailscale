@@ -1,4 +1,5 @@
-use crate::{design::{self, Palette}, model::{Demo, Message, Page}};
+use crate::model::{Demo, Message, Page};
+use easy_tailscale_design_system::{self as design, Palette};
 use iced::widget::{button, column, container, qr_code, text};
 use iced::{Color, Element, Fill};
 

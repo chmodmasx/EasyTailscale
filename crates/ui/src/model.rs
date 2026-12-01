@@ -25,6 +25,7 @@ pub enum Message {
 }
 
 pub struct Demo {
+    pub preview: bool,
     pub choice: ThemeChoice,
     pub system_dark: bool,
     pub page: Page,
@@ -33,7 +34,13 @@ pub struct Demo {
 }
 
 impl Demo {
-    pub fn new() -> Self {
+    pub fn new(preview: bool) -> Self {
+        if !preview {
+            let mut state = Self::with_choice(ThemeChoice::System, Page::Devices);
+            state.preview = false;
+            state.connected = false;
+            return state;
+        }
         let choice = match std::env::var("EASYTAILSCALE_SMOKE_THEME").as_deref() {
             Ok("light") => ThemeChoice::Light,
             Ok("dark") => ThemeChoice::Dark,
@@ -51,6 +58,7 @@ impl Demo {
 
     fn with_choice(choice: ThemeChoice, page: Page) -> Self {
         Self {
+            preview: true,
             choice,
             system_dark: false,
             page,
@@ -73,8 +81,9 @@ impl Demo {
             Message::SystemTheme(mode) => {
                 self.system_dark = matches!(mode, Mode::Dark);
             }
-            Message::Navigate(page) => self.page = page,
-            Message::Connected(value) => self.connected = value,
+            Message::Navigate(page) if self.preview || page == Page::Devices => self.page = page,
+            Message::Connected(value) if self.preview => self.connected = value,
+            Message::Navigate(_) | Message::Connected(_) => {}
         }
     }
 }
@@ -82,6 +91,18 @@ impl Demo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normal_launch_does_not_invent_connection_or_allow_demo_actions() {
+        let mut state = Demo::new(false);
+        assert!(!state.preview);
+        assert!(!state.connected);
+        assert_eq!(state.page, Page::Devices);
+        state.update(Message::Connected(true));
+        state.update(Message::Navigate(Page::Enrollment));
+        assert!(!state.connected);
+        assert_eq!(state.page, Page::Devices);
+    }
 
     #[test]
     fn system_theme_changes_are_followed() {

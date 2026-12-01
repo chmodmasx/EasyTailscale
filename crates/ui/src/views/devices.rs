@@ -1,8 +1,30 @@
-use crate::{design::{self, Palette}, model::{Demo, Message, Page}};
+use crate::model::{Demo, Message, Page};
+use easy_tailscale_design_system::{self as design, Palette};
 use iced::widget::{button, column, container, row, space, text, toggler, rule};
 use iced::{Alignment, Element, Fill};
 
 pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
+    if !state.preview {
+        return column![
+            text("My devices").size(28),
+            text("Manage your private network").size(14).color(palette.muted),
+            container(
+                column![
+                    text("Backend integration pending").size(20),
+                    text("This development build does not read or change Tailscale yet.")
+                        .size(14)
+                        .color(palette.muted),
+                ]
+                .spacing(8),
+            )
+            .padding(20)
+            .width(Fill)
+            .style(move |_| design::card(palette.card)),
+            text("No device observations available").size(15).color(palette.muted),
+        ]
+        .spacing(16)
+        .into();
+    }
     let status = if state.connected { "Connected" } else { "Disconnected" };
     let color = if state.connected { palette.positive } else { palette.muted };
     let connection = container(

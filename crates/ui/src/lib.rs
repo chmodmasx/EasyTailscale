@@ -1,3 +1,11 @@
-//! Iced presentation, navigation and view state; no direct daemon or privileged access.
-//!
-//! Reserved boundary; no functional implementation yet.
+//! Native Iced presentation; no daemon or privileged operations.
+
+#[cfg(feature = "desktop")]
+mod desktop;
+#[cfg(feature = "desktop")]
+mod model;
+#[cfg(feature = "desktop")]
+mod views;
+
+#[cfg(feature = "desktop")]
+pub use desktop::run;

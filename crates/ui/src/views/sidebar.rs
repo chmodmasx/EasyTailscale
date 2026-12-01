@@ -1,4 +1,5 @@
-use crate::{design::{self, Palette}, model::{Demo, Message, Page, ThemeChoice}};
+use crate::model::{Demo, Message, Page, ThemeChoice};
+use easy_tailscale_design_system::{self as design, Palette};
 use iced::widget::{button, column, container, space, text};
 use iced::{Element, Fill};
 
@@ -8,13 +9,17 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             text("EasyTailscale").size(21),
             text("PRIVATE NETWORK").size(12).color(palette.muted),
             navigation("Devices", Page::Devices, state.page, palette),
-            navigation("Link a device", Page::Enrollment, state.page, palette),
+            if state.preview {
+                navigation("Link a device", Page::Enrollment, state.page, palette)
+            } else {
+                text("Enrollment not available yet").size(12).color(palette.muted).into()
+            },
             space::vertical(),
             text("Appearance").size(13).color(palette.muted),
             appearance("System", ThemeChoice::System, state.choice, palette),
             appearance("Light", ThemeChoice::Light, state.choice, palette),
             appearance("Dark", ThemeChoice::Dark, state.choice, palette),
-            text("Synthetic preview").size(12).color(palette.muted),
+            text(if state.preview { "Synthetic preview" } else { "Development build" }).size(12).color(palette.muted),
         ]
         .spacing(8),
     )

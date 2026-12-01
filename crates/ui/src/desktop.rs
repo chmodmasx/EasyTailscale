@@ -1,13 +1,12 @@
-//! Isolated Iced feasibility executable; no daemon or real login.
-mod design;
-mod model;
-mod views;
+//! Iced application lifecycle.
+use crate::{model, views};
+use easy_tailscale_design_system as design;
 
 use iced::{Element, Subscription, Task, Theme};
 use model::{Demo, Message};
 
-fn boot() -> (Demo, Task<Message>) {
-    (Demo::new(), iced::system::theme().map(Message::SystemTheme))
+fn boot(preview: bool) -> (Demo, Task<Message>) {
+    (Demo::new(preview), iced::system::theme().map(Message::SystemTheme))
 }
 
 fn update(state: &mut Demo, message: Message) {
@@ -26,9 +25,9 @@ fn theme(state: &Demo) -> Theme {
     design::Palette::new(state.dark()).theme()
 }
 
-fn main() -> iced::Result {
-    iced::application(boot, update, view)
-        .title("EasyTailscale — Iced smoke")
+pub fn run(preview: bool) -> iced::Result {
+    iced::application(move || boot(preview), update, view)
+        .title(if preview { "EasyTailscale — Preview" } else { "EasyTailscale" })
         .subscription(subscription)
         .theme(theme)
         .window_size((800.0, 560.0))
