@@ -47,7 +47,9 @@ else:
     raise SystemExit("desktop test binary missing")
 PY
 )"
-  docker build --progress=plain -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests
+  # Preparation only: runner network has working package access.
+  # The actual fixture below remains --network none.
+  docker build --network host --progress=plain -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests
   runtime=easy-tailscale-desktop-ci
   evidence="$RUNNER_TEMP/live-desktop-evidence"
   mkdir -p "$evidence"

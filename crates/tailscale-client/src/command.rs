@@ -1,13 +1,11 @@
 //! Bounded execution of a trusted, fixed local CLI. No shell or raw logging.
 
-use std::io::{self, Read};
-use std::os::fd::OwnedFd;
+use std::io;
 use std::os::unix::fs::MetadataExt;
-use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::{Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use crate::process::{self, ProcessEnd};
 
 use easy_tailscale_core::BackendError;
 
@@ -34,66 +32,15 @@ fn read(
     timeout: Duration,
     limit: usize,
 ) -> Result<Vec<u8>, BackendError> {
-    let (mut reader, writer) = UnixStream::pair().map_err(|_| BackendError::Unavailable)?;
-    reader
-        .set_nonblocking(true)
-        .map_err(|_| BackendError::Unavailable)?;
-    let mut child = Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::from(OwnedFd::from(writer)))
-        .stderr(Stdio::null())
-        .env_clear()
-        .env("LANG", "C")
-        .spawn()
-        .map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound => BackendError::Missing,
-            io::ErrorKind::PermissionDenied => BackendError::PermissionDenied,
-            _ => BackendError::Unavailable,
-        })?;
-    let start = Instant::now();
-    let result = (|| {
-        let mut output = Vec::new();
-        let mut buffer = [0u8; 8192];
-        let mut eof = false;
-        loop {
-            if start.elapsed() >= timeout {
-                return Err(BackendError::Timeout);
-            }
-            if !eof {
-                match reader.read(&mut buffer) {
-                    Ok(0) => eof = true,
-                    Ok(n) => {
-                        if n > limit.saturating_sub(output.len()) {
-                            return Err(BackendError::MalformedResponse);
-                        }
-                        output.extend_from_slice(&buffer[..n]);
-                    }
-                    Err(error)
-                        if matches!(
-                            error.kind(),
-                            io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                        ) => {}
-                    Err(_) => return Err(BackendError::Unavailable),
-                }
-            }
-            let exited = child.try_wait().map_err(|_| BackendError::Unavailable)?;
-            if let Some(status) = exited {
-                if !status.success() {
-                    return Err(BackendError::Unavailable);
-                }
-                if eof {
-                    return Ok(output);
-                }
-            }
-            thread::sleep(Duration::from_millis(5));
-        }
-    })();
-    if result.is_err() {
-        let _ = child.kill();
-        let _ = child.wait();
+    let mut output = Vec::new();
+    match process::stream(program, args, timeout, limit, || false, |chunk| {
+        output.extend_from_slice(chunk);
+        Ok(())
+    }) {
+        ProcessEnd::Reaped(result) => result.map(|()| output),
+        ProcessEnd::NotStarted(error) => Err(error),
+        ProcessEnd::Unconfirmed => Err(BackendError::Unknown),
     }
-    result
 }
 
 #[cfg(test)]

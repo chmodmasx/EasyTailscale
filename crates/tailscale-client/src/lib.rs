@@ -27,3 +27,6 @@ pub use observation::{ReadObservation, decode_observation};
 mod enrollment_stream;
 #[cfg(all(feature = "cli", target_os = "linux"))]
 pub use enrollment_stream::{AuthChallenge, EnrollmentEvent, EnrollmentStream, StreamError};
+
+#[cfg(all(feature = "cli", target_os = "linux"))]
+mod process;
