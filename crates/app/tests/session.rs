@@ -1,6 +1,6 @@
 mod support;
 
-use easy_tailscale_app::Session;
+use easy_tailscale_app::{Session, SessionError};
 use easy_tailscale_core::{
     BackendError, BackendState, ConnectionAction, Observation, Peer, PeerPresence,
 };
@@ -29,7 +29,10 @@ fn failed_refresh_clears_inventory() {
     ]));
     session.refresh().unwrap();
     assert_eq!(session.inventory().len(), 1);
-    assert_eq!(session.refresh(), Err(BackendError::Timeout));
+    assert_eq!(
+        session.refresh(),
+        Err(SessionError::Backend(BackendError::Timeout))
+    );
     assert!(session.current().is_none());
     assert!(session.inventory().is_empty());
 }
@@ -71,7 +74,7 @@ fn rejected_mutation_still_updates_visible_profile() {
     session.refresh().unwrap();
     assert_eq!(
         session.change(ConnectionAction::Disconnect),
-        Err(Rejection::ProfileChanged)
+        Err(SessionError::Connection(Rejection::ProfileChanged))
     );
     assert_eq!(session.inventory().profile().unwrap().id, "profile-b");
 }

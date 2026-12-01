@@ -1,3 +1,3 @@
 # app
 
-Composition root. The worker-facing Session combines network and inventory without introducing cross-feature dependencies. Inventory failure does not disable connection control. The binary is still a placeholder; real daemon, authentication worker composition and Iced presentation are pending.
+Composition root. Session owns connection, inventory and enrollment coordination. It excludes conflicting operations until the matching enrollment worker has stopped, re-reads status on completion, and requires acknowledgement of an unexpected profile. No worker implementation, daemon operations or GUI yet. Inventory errors remain isolated.

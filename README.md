@@ -32,7 +32,7 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 
 ## Development
 
-The workspace includes initial toolkit-independent domain contracts, an enrollment state machine, profile-scoped peer inventory and a connection controller with a deterministic test-only backend. The executable remains a placeholder: no Iced GUI, real network adapter or privileged operation yet. CI validates the dependency-free workspace. Run `cargo test --workspace --locked --offline` with Rust 1.88 or the documented CI toolchain.
+The workspace includes initial toolkit-independent domain contracts, an enrollment state machine, profile-scoped peer inventory, a connection controller and local operation coordination with a deterministic test-only backend. The executable remains a placeholder: no Iced GUI, real network adapter or privileged operation yet. CI validates the dependency-free workspace. Run `cargo test --workspace --locked --offline` with Rust 1.88 or the documented CI toolchain.
 
 ## Naming and licensing
 

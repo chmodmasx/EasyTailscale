@@ -24,6 +24,7 @@ publish = false
 
 [workspace.dependencies]
 easy-tailscale-core = { path = "crates/core" }
+easy-tailscale-authentication = { path = "crates/authentication" }
 easy-tailscale-network = { path = "crates/network" }
 easy-tailscale-devices = { path = "crates/devices" }
 

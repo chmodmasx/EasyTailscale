@@ -6,6 +6,7 @@ version = 4
 name = "easy-tailscale-app"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "easy-tailscale-authentication",
  "easy-tailscale-core",
  "easy-tailscale-devices",
  "easy-tailscale-network",
