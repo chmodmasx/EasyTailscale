@@ -74,10 +74,11 @@ timeout 150s docker run --rm --network none --cap-drop ALL \
     echo "Both isolated daemon sockets ready"
     failure() {
       echo "Fixture stage failed: $1" >&2
+      /usr/bin/tailscale status --json --peers=false 2>/dev/null | grep -oE '"'"'"BackendState":[[:space:]]*"(NoState|NeedsLogin|NeedsMachineAuth|Stopped|Starting|Running)"'"'"' || true
       for file in /tmp/a.log /tmp/b.log /tmp/control.log /tmp/up-a.log /tmp/up-b.log; do
         [[ -f "$file" ]] || continue
         # Only fixed diagnostic categories; never print raw logs.
-        for category in "network down" "paused" "connection refused" "deadline exceeded" "panic:" "permission denied" "no route to host" "register" "netmap"; do
+        for category in "network down" "paused" "connection refused" "deadline exceeded" "panic:" "permission denied" "no route to host" "register" "netmap" "derp" "starting" "running"; do
           count="$(grep -icF "$category" "$file" || true)"
           printf "%s: %s = %s\n" "${file##*/}" "$category" "$count"
         done
