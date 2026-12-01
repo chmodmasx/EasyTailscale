@@ -1,7 +1,5 @@
 //! Decode only the minimal daemon status. Identity and peers are withheld.
 
-use std::os::unix::fs::MetadataExt;
-use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use easy_tailscale_core::{
@@ -10,7 +8,6 @@ use easy_tailscale_core::{
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-const CLI: &str = "/usr/bin/tailscale";
 const MAX_STATUS_BYTES: usize = 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -66,17 +63,7 @@ pub struct CliStatus;
 
 impl StatusSource for CliStatus {
     fn status(&mut self) -> Result<Snapshot, BackendError> {
-        let path = Path::new(CLI);
-        let metadata = path.metadata().map_err(|error| match error.kind() {
-            std::io::ErrorKind::NotFound => BackendError::Missing,
-            std::io::ErrorKind::PermissionDenied => BackendError::PermissionDenied,
-            _ => BackendError::Unavailable,
-        })?;
-        if !metadata.is_file() || metadata.uid() != 0 || metadata.mode() & 0o022 != 0 {
-            return Err(BackendError::Unsupported);
-        }
-        let bytes = crate::command::read(
-            path,
+        let bytes = crate::command::read_cli(
             &["status", "--json", "--peers=false"],
             TIMEOUT,
             MAX_STATUS_BYTES,

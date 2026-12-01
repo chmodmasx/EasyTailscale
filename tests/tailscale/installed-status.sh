@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
-runtime="ubuntu:24.04"
+runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
 work="$(mktemp -d)"
 source_container=""
 cleanup() {

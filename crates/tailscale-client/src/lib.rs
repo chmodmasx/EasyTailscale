@@ -7,3 +7,8 @@ mod status;
 
 #[cfg(all(feature = "cli", target_os = "linux"))]
 pub use status::{CliStatus, decode_status};
+
+#[cfg(all(feature = "cli", target_os = "linux"))]
+mod version;
+#[cfg(all(feature = "cli", target_os = "linux"))]
+pub use version::{Release, VersionReport};

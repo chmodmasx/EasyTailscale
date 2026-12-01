@@ -2,6 +2,7 @@
 
 use std::io::{self, Read};
 use std::os::fd::OwnedFd;
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -10,7 +11,24 @@ use std::time::{Duration, Instant};
 
 use easy_tailscale_core::BackendError;
 
-pub(crate) fn read(
+pub(crate) fn read_cli(
+    args: &[&str],
+    timeout: Duration,
+    limit: usize,
+) -> Result<Vec<u8>, BackendError> {
+    let path = Path::new("/usr/bin/tailscale");
+    let metadata = path.metadata().map_err(|error| match error.kind() {
+        io::ErrorKind::NotFound => BackendError::Missing,
+        io::ErrorKind::PermissionDenied => BackendError::PermissionDenied,
+        _ => BackendError::Unavailable,
+    })?;
+    if !metadata.is_file() || metadata.uid() != 0 || metadata.mode() & 0o022 != 0 {
+        return Err(BackendError::Unsupported);
+    }
+    read(path, args, timeout, limit)
+}
+
+fn read(
     program: &Path,
     args: &[&str],
     timeout: Duration,
