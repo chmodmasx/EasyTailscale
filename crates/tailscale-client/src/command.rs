@@ -33,10 +33,17 @@ fn read(
     limit: usize,
 ) -> Result<Vec<u8>, BackendError> {
     let mut output = Vec::new();
-    match process::stream(program, args, timeout, limit, || false, |chunk| {
-        output.extend_from_slice(chunk);
-        Ok(())
-    }) {
+    match process::stream(
+        program,
+        args,
+        timeout,
+        limit,
+        || false,
+        |chunk| {
+            output.extend_from_slice(chunk);
+            Ok(())
+        },
+    ) {
         ProcessEnd::Reaped(result) => result.map(|()| output),
         ProcessEnd::NotStarted(error) => Err(error),
         ProcessEnd::Unconfirmed => Err(BackendError::Unknown),

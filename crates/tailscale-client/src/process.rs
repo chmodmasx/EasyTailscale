@@ -72,7 +72,10 @@ pub(crate) fn stream(
         .env("LANG", "C")
         .spawn();
     let mut child = match child {
-        Ok(child) => OwnedChild { child, reaped: false },
+        Ok(child) => OwnedChild {
+            child,
+            reaped: false,
+        },
         Err(error) => {
             return ProcessEnd::NotStarted(match error.kind() {
                 io::ErrorKind::NotFound => BackendError::Missing,
@@ -113,7 +116,11 @@ pub(crate) fn stream(
                 }
             }
             if successful.is_none() {
-                if let Some(status) = child.child.try_wait().map_err(|_| BackendError::Unavailable)? {
+                if let Some(status) = child
+                    .child
+                    .try_wait()
+                    .map_err(|_| BackendError::Unavailable)?
+                {
                     child.reaped = true;
                     successful = Some(status.success());
                 }
@@ -122,7 +129,11 @@ pub(crate) fn stream(
             // received a final structured error. EOF alone is not exit.
             if eof {
                 if let Some(success) = successful {
-                    return if success { Ok(()) } else { Err(BackendError::Unavailable) };
+                    return if success {
+                        Ok(())
+                    } else {
+                        Err(BackendError::Unavailable)
+                    };
                 }
             }
             thread::sleep(Duration::from_millis(5));
@@ -180,7 +191,10 @@ mod tests {
             || false,
             |_| Err(BackendError::MalformedResponse),
         );
-        assert_eq!(end, ProcessEnd::Reaped(Err(BackendError::MalformedResponse)));
+        assert_eq!(
+            end,
+            ProcessEnd::Reaped(Err(BackendError::MalformedResponse))
+        );
     }
 
     #[test]
