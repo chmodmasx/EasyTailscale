@@ -5,6 +5,6 @@ mod state;
 
 pub use backend::{BackendError, ConnectionAction, ConnectionControl, StatusSource};
 pub use state::{
-    Availability, BackendState, Capability, Health, Observation, Peer, PeerPresence,
-    Profile, Snapshot,
+    Availability, BackendState, Capability, Health, Observation, Peer, PeerPresence, Profile,
+    Snapshot,
 };
