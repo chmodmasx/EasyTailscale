@@ -28,3 +28,19 @@ jobs:
         run: cargo +1.88.0 clippy --workspace --all-targets --locked --offline -- -D warnings
       - name: Test
         run: cargo +1.88.0 test --workspace --locked --offline
+      - name: Report KVM availability
+        run: |
+          python3 - <<'PY'
+          import os
+          path = "/dev/kvm"
+          if not os.path.exists(path):
+              print("KVM: device absent")
+          else:
+              try:
+                  fd = os.open(path, os.O_RDWR | os.O_CLOEXEC)
+              except OSError as exc:
+                  print(f"KVM: device present but not openable: {exc.strerror}")
+              else:
+                  os.close(fd)
+                  print("KVM: device openable; guest boot not tested")
+          PY

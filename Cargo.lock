@@ -13,6 +13,9 @@ dependencies = [
 [[package]]
 name = "easy-tailscale-authentication"
 version = "0.1.0-alpha.0"
+dependencies = [
+ "easy-tailscale-core",
+]
 
 [[package]]
 name = "easy-tailscale-configuration"
