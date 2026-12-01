@@ -26,7 +26,7 @@ jobs:
       - name: Install native dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev xvfb xauth xdotool imagemagick zbar-tools fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev xvfb xauth xdotool imagemagick zbar-tools fonts-dejavu-core weston
       - name: Install candidate toolchain
         run: rustup toolchain install 1.88.0 --profile minimal
       - name: Verify X11 keyboard runtime
@@ -35,12 +35,18 @@ jobs:
         working-directory: tests/iced-smoke
         run: cargo +1.88.0 generate-lockfile
       - name: Compile actual GUI
+        id: build
         working-directory: tests/iced-smoke
         run: cargo +1.88.0 build --locked
       - name: Capture real X11 windows and decode QR
         run: |
           mkdir -p "$RUNNER_TEMP/iced-evidence"
           xvfb-run -a -s '-screen 0 1280x800x24' bash tests/iced-smoke/capture.sh tests/iced-smoke/target/debug/easy-tailscale-iced-smoke "$RUNNER_TEMP/iced-evidence"
+      - name: Capture native Wayland client on nested Weston
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/iced-evidence/wayland"
+          xvfb-run -a -s '-screen 0 1280x800x24' bash tests/iced-smoke/capture-wayland.sh tests/iced-smoke/target/debug/easy-tailscale-iced-smoke "$RUNNER_TEMP/iced-evidence/wayland"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -48,6 +54,6 @@ jobs:
           name: iced-feasibility-evidence
           path: |
             tests/iced-smoke/Cargo.lock
-            ${{ runner.temp }}/iced-evidence/*.png
+            ${{ runner.temp }}/iced-evidence/**/*
           if-no-files-found: warn
           retention-days: 7

@@ -62,7 +62,11 @@ fn view(state: &Demo) -> Element<'_, Message> {
         column![
             text("Link a device").size(28),
             text("QR rendering test — not a real login.").color(palette.muted),
-            container(qr_code::QRCode::new(&state.data).cell_size(5))
+            container(
+                qr_code::QRCode::new(&state.data)
+                    .cell_size(5)
+                    .style(|_| design::qr_style()),
+            )
                 .padding(24)
                 .style(|_| design::surface(iced::Color::WHITE)),
             button("Back").on_press(Message::Devices),

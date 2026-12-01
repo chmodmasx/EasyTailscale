@@ -69,3 +69,11 @@ pub fn card(color: Color) -> container::Style {
         ..Border::default()
     })
 }
+
+/// QR contrast is deliberately independent of the desktop theme.
+pub fn qr_style() -> iced::widget::qr_code::Style {
+    iced::widget::qr_code::Style {
+        cell: Color::BLACK,
+        background: Color::WHITE,
+    }
+}
