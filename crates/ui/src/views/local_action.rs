@@ -30,10 +30,12 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             .style(move |_| design::card(palette.card))
             .into()
         }
-        ActionView::Working(_) => text("Applying local connection request and reading daemon status…")
-            .size(14)
-            .color(palette.muted)
-            .into(),
+        ActionView::Working(_) => {
+            text("Applying local connection request and reading daemon status…")
+                .size(14)
+                .color(palette.muted)
+                .into()
+        }
         _ => {
             let action = state.local_action_state().and_then(LocalAction::for_state);
             let control: Element<'_, Message> = match action {
