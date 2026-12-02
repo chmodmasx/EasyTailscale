@@ -55,6 +55,7 @@ PY
   install -m 0755 target/debug/easy-tailscale-app "$work/easy-tailscale-app"
   install -m 0755 "$desktop_test" "$work/desktop-tests"
   install -m 0755 tests/tailscale/capture-normal.sh "$work/capture-normal.sh"
+  install -m 0644 tests/tailscale/gui-actions.sh "$work/gui-actions.sh"
   # Preparation only: runner network has working package access.
   # The actual fixture below remains --network none.
   docker build --network host --progress=plain -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests
@@ -66,6 +67,7 @@ PY
     --mount "type=bind,src=$work/easy-tailscale-app,dst=/usr/local/bin/easy-tailscale-app,readonly"
     --mount "type=bind,src=$work/desktop-tests,dst=/usr/local/bin/desktop-tests,readonly"
     --mount "type=bind,src=$work/capture-normal.sh,dst=/usr/local/bin/capture-normal.sh,readonly"
+    --mount "type=bind,src=$work/gui-actions.sh,dst=/usr/local/bin/gui-actions.sh,readonly"
     --mount "type=bind,src=$evidence,dst=/evidence"
   )
 fi
@@ -74,7 +76,7 @@ docker cp "$source_container:/usr/local/bin/tailscale" "$work/tailscale"
 docker cp "$source_container:/usr/local/bin/tailscaled" "$work/tailscaled"
 chmod 755 "$work/tailscale" "$work/tailscaled"
 sudo chown root:root "$work/tailscale" "$work/tailscaled"
-timeout 210s docker run --rm --network none --cap-drop ALL \
+timeout 300s docker run --rm --network none --cap-drop ALL \
   --cap-add SETUID --cap-add SETGID --cap-add CHOWN --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges \
   -e "EASY_FIXTURE_MODE=$desktop_mode" \
@@ -210,10 +212,13 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
           echo "Unprivileged desktop artifact permissions: PASS"
           run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reads_actual_devices --nocapture
           run_user /usr/local/bin/desktop-tests --ignored --exact desktop_action_denial_reconciles_running --nocapture || failure desktop-action-denied
+          run_user mkdir -p /tmp/desktop-home
+          run_user env HOME=/tmp/desktop-home xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/03-denial.png denied || failure desktop-gui-denied
           # Fixture-only permission change; production UI never sets operator.
           /usr/bin/tailscale set --operator=nobody >/tmp/desktop-operator.log 2>&1 || failure desktop-fixture-operator
           run_user /usr/local/bin/desktop-tests --ignored --exact desktop_action_roundtrip_reconciles_actual_daemon --nocapture || failure desktop-action-roundtrip
-          run_user mkdir -p /tmp/desktop-home
+          run_user env HOME=/tmp/desktop-home xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/04-roundtrip.png roundtrip || failure desktop-gui-roundtrip
+          run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reads_actual_devices --nocapture || failure desktop-gui-reconnect
           run_user env HOME=/tmp/desktop-home xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/01-running.png
           kill "$a"
           wait "$a" || true

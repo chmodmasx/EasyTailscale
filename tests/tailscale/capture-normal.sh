@@ -9,6 +9,8 @@ unset ICED_BACKEND
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY EASYTAILSCALE_SMOKE_THEME EASYTAILSCALE_SMOKE_PAGE
 output="$1"
+action_mode="${2:-}"
+case "$action_mode" in ""|denied|roundtrip) ;; *) exit 2 ;; esac
 pid=""
 cleanup() {
   if [[ -n "$pid" ]]; then
@@ -57,3 +59,6 @@ import -window "$window" "$output"
 test -s "$output"
 chmod a+r "$output"
 echo "Normal desktop window captured"
+if [[ -n "$action_mode" ]]; then
+  source /usr/local/bin/gui-actions.sh
+fi

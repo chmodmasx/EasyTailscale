@@ -44,6 +44,7 @@ jobs:
         run: |
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
+          bash -n tests/tailscale/gui-actions.sh
       - name: Run two official daemons in a network-isolated container
         run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture"
   desktop-live:
@@ -79,6 +80,7 @@ jobs:
         run: |
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
+          bash -n tests/tailscale/gui-actions.sh
       - name: Run two official daemons in a network-isolated container
         run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop
       - name: Upload normal-mode desktop evidence
@@ -120,5 +122,6 @@ jobs:
         run: |
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
+          bash -n tests/tailscale/gui-actions.sh
       - name: Run two official daemons in a network-isolated container
         run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" "${{ matrix.scenario }}"

@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Sourced only by capture-normal.sh in the network-isolated synthetic fixture.
+# Real X11 mouse clicks; no production flags, message injection or OCR.
+# The 800x560 light-theme geometry and blue button locator are test contracts.
+# A changed visual layout fails explicitly instead of blindly clicking.
+gui_fail() {
+  echo "GUI_ACTION_FAIL: $1" >&2
+  capture_frame "${output%.png}-failure.png" || true
+  exit 1
+}
+capture_frame() {
+  kill -0 "$pid" || return 1
+  import -window "$window" "$1" || return 1
+  test -s "$1" || return 1
+  chmod a+r "$1"
+}
+mouse_click() {
+  xdotool mousemove --window "$window" "$1" "$2" click 1
+  xdotool mousemove --window "$window" 790 10
+}
+frame="$HOME/action-frame.png"
+find_buttons() {
+  capture_frame "$frame" || return 1
+  [[ "$(identify -format '%wx%h' "$frame")" == 800x560 ]] || return 1
+  # Match the actual Iced light-theme primary button fill in the content pane.
+  # Large connected components only; text holes and the background are ignored.
+  convert "$frame" -crop 600x560+200+0 +repage -alpha off \
+    -transparent '#2463d5' -alpha extract -negate \
+    -define connected-components:verbose=true -connected-components 4 null: |
+    awk 'NR>1 {
+      split($2,b,/[x+]/);
+      if (b[1]>=40 && b[1]<400 && b[2]>=22 && b[2]<=40 && $4>=500)
+        printf "%d %d %d\n", 200+b[3]+int(b[1]/2), b[4]+int(b[2]/2), b[1];
+    }' | sort -k2,2n -k1,1n
+}
+wait_buttons() {
+  local expected="$1" found
+  for _ in $(seq 1 40); do
+    if found="$(find_buttons)"; then
+      mapfile -t buttons <<< "$found"
+      if [[ -n "$found" && "${#buttons[@]}" == "$expected" ]]; then
+        return 0
+      fi
+    fi
+    sleep 0.25
+  done
+  gui_fail "button-layout-$expected"
+}
+click_button() {
+  local x y width
+  read -r x y width <<< "${buttons[$1]}"
+  mouse_click "$x" "$y"
+}
+daemon_state() {
+  /usr/bin/tailscale status --json --peers=false 2>/dev/null |
+    grep -oE '"BackendState":[[:space:]]*"(NoState|NeedsLogin|NeedsMachineAuth|Stopped|Starting|Running)"' |
+    grep -oE '(NoState|NeedsLogin|NeedsMachineAuth|Stopped|Starting|Running)'
+}
+await_daemon() {
+  local expected="$1"
+  for _ in $(seq 1 60); do
+    [[ "$(daemon_state || true)" == "$expected" ]] && return 0
+    sleep 0.25
+  done
+  gui_fail "daemon-not-$expected"
+}
+assert_unchanged_running() {
+  for _ in $(seq 1 8); do
+    [[ "$(daemon_state || true)" == Running ]] || gui_fail unexpected-mutation
+    sleep 0.25
+  done
+}
+open_confirmation() {
+  wait_buttons 2
+  click_button 1
+  wait_buttons 3
+  # The final two components must be a left-to-right button row.
+  local ax ay aw bx by bw
+  read -r ax ay aw <<< "${buttons[1]}"
+  read -r bx by bw <<< "${buttons[2]}"
+  [[ "$ax" -lt "$bx" && "$ay" -eq "$by" ]] || gui_fail confirmation-row
+}
+# Select the explicit Light theme in the fixed sidebar, then move the pointer
+# away from the buttons so hover styling does not affect their detection.
+mouse_click 60 466
+await_daemon Running
+wait_buttons 2
+read -r initial_x initial_y initial_width <<< "${buttons[1]}"
+open_confirmation
+capture_frame "${output%.png}-confirm.png"
+assert_unchanged_running
+click_button 1
+wait_buttons 2
+assert_unchanged_running
+capture_frame "${output%.png}-cancel.png"
+echo "GUI cancellation: no daemon mutation"
+
+open_confirmation
+click_button 2
+if [[ "$action_mode" == denied ]]; then
+  # A denied request must return to the action view with explanatory text
+  # above the button, not just leave the confirmation open.
+  wait_buttons 2
+  read -r result_x result_y result_width <<< "${buttons[1]}"
+  [[ "$result_y" -gt "$initial_y" && "$result_width" == "$initial_width" ]] ||
+    gui_fail missing-denial-result
+  assert_unchanged_running
+  capture_frame "${output%.png}-denied.png"
+  echo "GUI confirmation without operator: daemon remains Running"
+else
+  await_daemon Stopped
+  # Reconcile via the visible refresh button, then assert the changed action
+  # width rather than assuming that an acknowledged write means Stopped.
+  wait_buttons 2
+  click_button 0
+  wait_buttons 2
+  read -r result_x result_y result_width <<< "${buttons[1]}"
+  [[ "$result_width" -lt "$initial_width" ]] || gui_fail missing-enable-action
+  capture_frame "${output%.png}-stopped.png"
+  open_confirmation
+  click_button 2
+  await_daemon Running
+  wait_buttons 2
+  click_button 0
+  wait_buttons 2
+  read -r result_x result_y result_width <<< "${buttons[1]}"
+  [[ "$result_width" == "$initial_width" ]] || gui_fail missing-disconnect-action
+  capture_frame "${output%.png}-reconnected.png"
+  echo "GUI confirmation: actual daemon Stopped then Running"
+fi
