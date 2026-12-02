@@ -1,7 +1,9 @@
 #![cfg(all(feature = "cli", target_os = "linux"))]
 
 use easy_tailscale_core::{BackendError, BackendState, Capability, StatusSource};
-use easy_tailscale_tailscale_client::{CliStatus, LocalIntent, LocalIntentError, request_local_intent};
+use easy_tailscale_tailscale_client::{
+    CliStatus, LocalIntent, LocalIntentError, request_local_intent,
+};
 
 /// Two real official daemons under a test-only local coordination fixture.
 #[test]
@@ -67,7 +69,10 @@ fn pending_custom_provider_rejected() {
 fn wait_for(expected: BackendState) {
     let start = std::time::Instant::now();
     while start.elapsed() < std::time::Duration::from_secs(15) {
-        if CliStatus.status().is_ok_and(|status| status.state == expected) {
+        if CliStatus
+            .status()
+            .is_ok_and(|status| status.state == expected)
+        {
             return;
         }
         std::thread::sleep(std::time::Duration::from_millis(200));
@@ -107,7 +112,10 @@ fn initial_enable_request() {
     request_local_intent(LocalIntent::Enable, BackendState::NeedsLogin).expect("enable request");
     let start = std::time::Instant::now();
     while start.elapsed() < std::time::Duration::from_secs(15) {
-        if matches!(CliStatus.pending_authorization(), Err(BackendError::Unsupported)) {
+        if matches!(
+            CliStatus.pending_authorization(),
+            Err(BackendError::Unsupported)
+        ) {
             println!("Initial enable: actual pending challenge from isolated provider");
             return;
         }

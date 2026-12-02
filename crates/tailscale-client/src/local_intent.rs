@@ -42,8 +42,10 @@ impl LocalIntent {
     fn accepts(self, state: BackendState) -> bool {
         matches!(
             (self, state),
-            (Self::Enable, BackendState::Stopped | BackendState::NeedsLogin)
-                | (Self::Disable, BackendState::Running)
+            (
+                Self::Enable,
+                BackendState::Stopped | BackendState::NeedsLogin
+            ) | (Self::Disable, BackendState::Running)
         )
     }
 }
