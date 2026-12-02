@@ -41,7 +41,7 @@ cargo run --locked -p easy-tailscale-app --features desktop -- --preview
 cargo build --locked -p easy-tailscale-app --features gpu
 ```
 
-Core CI checks that the activated graph contains only workspace crates. The root lockfile includes the optional graphical graph, so registry metadata may be required for Cargo resolution even in a core build. Rust 1.88.0 is the currently tested baseline. The historical GUI baseline passed X11 and nested Wayland. The current target is native Wayland only, validated with a headless compositor, real isolated daemon operations and no X server in CI. KDE and GNOME native runtime checks remain separate.
+Core CI checks that the activated graph contains only workspace crates. The root lockfile includes the optional graphical graph, so registry metadata may be required for Cargo resolution even in a core build. Rust 1.88.0 is the currently tested baseline. The historical GUI baseline passed X11 and nested Wayland. The current target is native Wayland only, validated with a headless compositor, real isolated daemon operations and no X server in CI. The locked Wayland-only graph passed all 14 CI jobs. Independent headless KWin and Mutter compatibility gates are staged; full Plasma/GNOME session validation remains separate.
 
 ## Naming and licensing
 
