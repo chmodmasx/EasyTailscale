@@ -146,6 +146,16 @@ impl Demo {
         Some((action, state))
     }
 
+    /// Only an acknowledged, explicitly confirmed sign-in may open the QR
+    /// page automatically. Normal status reads never request a challenge.
+    pub fn should_open_pending(&self, report: &ActionReport) -> bool {
+        !self.preview
+            && self.page == Page::Devices
+            && self.action.signing_in()
+            && report.request.is_ok()
+            && matches!(&report.observation, Ok(status) if status.state == BackendState::NeedsLogin)
+    }
+
     pub fn update(&mut self, message: Message) {
         match message {
             Message::Theme(choice) => self.choice = choice,
@@ -296,6 +306,40 @@ mod tests {
         let mut preview = Demo::with_choice(ThemeChoice::System, Page::Devices);
         preview.update(Message::ProposeLocalAction);
         assert_eq!(preview.begin_local_action(), None);
+    }
+
+    #[test]
+    fn only_confirmed_successful_sign_in_can_open_pending_page() {
+        let mut state = Demo::new(false);
+        let mut status = running_report();
+        status.state = BackendState::NeedsLogin;
+        let report = ActionReport {
+            request: Ok(()),
+            observation: Ok(status.clone()),
+        };
+        assert!(state.begin_read());
+        state.update(Message::StatusRead(Ok(status)));
+        assert!(!state.should_open_pending(&report));
+        state.update(Message::ProposeLocalAction);
+        assert!(!state.should_open_pending(&report));
+        assert_eq!(
+            state.begin_local_action(),
+            Some((LocalAction::SignIn, BackendState::NeedsLogin))
+        );
+        let denied = ActionReport {
+            request: Err(crate::ActionError::AccessUnverified),
+            observation: report.observation.clone(),
+        };
+        assert!(!state.should_open_pending(&denied));
+        let running = ActionReport {
+            request: Ok(()),
+            observation: Ok(running_report()),
+        };
+        assert!(!state.should_open_pending(&running));
+        assert!(state.should_open_pending(&report));
+        state.update(Message::LocalActionFinished(report.clone()));
+        assert!(state.can_request_pending());
+        assert!(!state.should_open_pending(&report));
     }
 
     #[test]

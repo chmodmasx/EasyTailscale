@@ -27,7 +27,7 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             let label = match &state.pending.display {
                 Display::Reading => "Checking for a pending authorization…",
                 Display::NoneAvailable => {
-                    "No pending authorization was reported. This app cannot start a new sign-in yet."
+                    "No pending authorization was reported yet. Return to devices and check again."
                 }
                 Display::Failed(easy_tailscale_core::BackendError::Unsupported) => {
                     "The authorization provider is not supported."
@@ -42,7 +42,7 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
         };
         return column![
             text("Pending authorization").size(28),
-            text("Read-only: this does not start or change a Tailscale login.")
+            text("This page only reads an existing authorization; it does not change the login.")
                 .size(14)
                 .color(palette.muted),
             container(body)

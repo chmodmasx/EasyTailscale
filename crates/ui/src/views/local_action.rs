@@ -9,11 +9,17 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
     match &state.action {
         ActionView::Confirm(action, _) => {
             let title = match action {
+                LocalAction::SignIn => "Start Tailscale sign-in on this computer?",
                 LocalAction::Enable => "Enable Tailscale on this computer?",
                 LocalAction::Disable => "Disconnect Tailscale on this computer?",
             };
             container(column![
                 text(title).size(17),
+                if *action == LocalAction::SignIn {
+                    text("This requests sign-in and displays an existing official Tailscale QR if available.").size(14)
+                } else {
+                    text("").size(1)
+                },
                 text("This acts on the local daemon's active profile at execution time, not on a named device or account. Do not switch profiles in another app during this operation.").size(14).color(palette.muted),
                 row![
                     button("Cancel").on_press(Message::CancelLocalAction),
@@ -25,13 +31,16 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             .style(move |_| design::card(palette.card))
             .into()
         }
-        ActionView::Working => text("Applying local connection request and reading daemon status…")
+        ActionView::Working(_) => text("Applying local connection request and reading daemon status…")
             .size(14)
             .color(palette.muted)
             .into(),
         _ => {
             let action = state.local_action_state().and_then(LocalAction::for_state);
             let control: Element<'_, Message> = match action {
+                Some(LocalAction::SignIn) => button("Start sign-in")
+                    .on_press(Message::ProposeLocalAction)
+                    .into(),
                 Some(LocalAction::Enable) => button("Enable local Tailscale")
                     .on_press(Message::ProposeLocalAction)
                     .into(),

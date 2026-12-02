@@ -5,6 +5,7 @@ use crate::StatusReport;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalAction {
+    SignIn,
     Enable,
     Disable,
 }
@@ -12,7 +13,8 @@ pub enum LocalAction {
 impl LocalAction {
     pub(crate) fn for_state(state: BackendState) -> Option<Self> {
         match state {
-            BackendState::NeedsLogin | BackendState::Stopped => Some(Self::Enable),
+            BackendState::NeedsLogin => Some(Self::SignIn),
+            BackendState::Stopped => Some(Self::Enable),
             BackendState::Running => Some(Self::Disable),
             _ => None,
         }
@@ -39,13 +41,17 @@ pub(crate) enum ActionView {
     #[default]
     Idle,
     Confirm(LocalAction, BackendState),
-    Working,
+    Working(LocalAction),
     Complete(Result<(), ActionError>),
 }
 
 impl ActionView {
     pub fn busy(&self) -> bool {
-        matches!(self, Self::Working)
+        matches!(self, Self::Working(_))
+    }
+
+    pub fn signing_in(&self) -> bool {
+        matches!(self, Self::Working(LocalAction::SignIn))
     }
 
     pub fn confirming(&self) -> bool {
@@ -68,7 +74,7 @@ impl ActionView {
             *self = Self::Idle;
             return None;
         }
-        *self = Self::Working;
+        *self = Self::Working(action);
         Some(action)
     }
 
@@ -116,7 +122,7 @@ mod tests {
         assert!(!action.complete(Ok(())));
         assert_eq!(
             action.confirm(BackendState::NeedsLogin),
-            Some(LocalAction::Enable)
+            Some(LocalAction::SignIn)
         );
         assert!(action.complete(Err(ActionError::WriteUnconfirmed)));
         assert!(!action.busy());

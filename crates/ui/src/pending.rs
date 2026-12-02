@@ -1,7 +1,7 @@
 //! Presentation-only lifecycle for an explicitly requested pending QR.
 
 use std::fmt;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use easy_tailscale_core::BackendError;
@@ -26,6 +26,29 @@ impl fmt::Debug for PendingQr {
 }
 
 pub type PendingReport = Result<Option<PendingQr>, BackendError>;
+
+/// A short retry window is used only after explicit sign-in consent, not
+/// on startup or ordinary status refresh. Cancel stops further reads.
+pub(crate) fn read_requested_pending(
+    mut probe: impl FnMut() -> PendingReport,
+    cancel: &Receiver<()>,
+    wait_for_challenge: bool,
+) -> PendingReport {
+    let attempts = if wait_for_challenge { 5 } else { 1 };
+    for index in 0..attempts {
+        let report = probe();
+        if !matches!(&report, Ok(None)) || index + 1 == attempts {
+            return report;
+        }
+        if !matches!(
+            cancel.recv_timeout(Duration::from_millis(300)),
+            Err(RecvTimeoutError::Timeout)
+        ) {
+            return Ok(None);
+        }
+    }
+    Ok(None)
+}
 
 pub(crate) enum Display {
     Idle,
@@ -134,6 +157,49 @@ mod tests {
         Ok(Some(PendingQr::from_verified_url(
             "https://example.invalid/synthetic",
         )))
+    }
+
+    #[test]
+    fn manual_lookup_does_not_retry_and_cancel_stops_sign_in_lookup() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut reads = 0;
+        let result = read_requested_pending(
+            || {
+                reads += 1;
+                Ok(None)
+            },
+            &rx,
+            false,
+        );
+        assert!(matches!(result, Ok(None)));
+        assert_eq!(reads, 1);
+        drop(tx);
+        let result = read_requested_pending(
+            || {
+                reads += 1;
+                Ok(None)
+            },
+            &rx,
+            true,
+        );
+        assert!(matches!(result, Ok(None)));
+        assert_eq!(reads, 2);
+    }
+
+    #[test]
+    fn provider_error_is_not_retried() {
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let mut reads = 0;
+        let result = read_requested_pending(
+            || {
+                reads += 1;
+                Err(BackendError::Unsupported)
+            },
+            &rx,
+            true,
+        );
+        assert!(matches!(result, Err(BackendError::Unsupported)));
+        assert_eq!(reads, 1);
     }
 
     #[test]

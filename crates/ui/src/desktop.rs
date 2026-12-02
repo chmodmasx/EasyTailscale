@@ -1,5 +1,5 @@
 //! Iced lifecycle and bounded worker dispatch; no CLI dependency.
-use crate::pending::DISPLAY_TIME;
+use crate::pending::{DISPLAY_TIME, read_requested_pending};
 use crate::{ActionError, ActionReport, LocalAction, PendingReport, StatusReport};
 use crate::{model, views};
 use easy_tailscale_core::{BackendError, BackendState};
@@ -33,7 +33,7 @@ fn read_task(state: &mut Demo, probe: Probe) -> Task<Message> {
     )
 }
 
-fn pending_task(state: &mut Demo, probe: PendingProbe) -> Task<Message> {
+fn pending_task(state: &mut Demo, probe: PendingProbe, wait_for_challenge: bool) -> Task<Message> {
     if !state.can_request_pending() {
         return Task::none();
     }
@@ -47,7 +47,7 @@ fn pending_task(state: &mut Demo, probe: PendingProbe) -> Task<Message> {
     if std::thread::Builder::new()
         .name("pending-authorization".into())
         .spawn(move || {
-            let report = probe();
+            let report = read_requested_pending(probe, &cancel_rx, wait_for_challenge);
             let has_qr = matches!(&report, Ok(Some(_)));
             let deadline = Instant::now() + DISPLAY_TIME;
             if result_tx.send((report, deadline)).is_ok()
@@ -131,7 +131,7 @@ fn update(
         return read_task(state, probe);
     }
     if matches!(message, Message::RequestPending) {
-        return pending_task(state, pending);
+        return pending_task(state, pending, false);
     }
     if matches!(message, Message::ConfirmLocalAction) {
         return action_task(state, action);
@@ -142,7 +142,14 @@ fn update(
     let pending_finished = !state.preview
         && state.page == model::Page::Devices
         && matches!(message, Message::PendingRead(..));
+    let open_pending = matches!(
+        &message,
+        Message::LocalActionFinished(report) if state.should_open_pending(report)
+    );
     state.update(message);
+    if open_pending {
+        return pending_task(state, pending, true);
+    }
     if leaving_authorization || pending_finished {
         return read_task(state, probe);
     }
