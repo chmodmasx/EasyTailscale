@@ -30,8 +30,9 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             .width(Fill)
             .style(move |_| design::card(palette.card)),
             button("Refresh status").on_press_maybe(
-                (!state.reading && !state.pending.busy()).then_some(Message::Refresh)
+                (!state.reading && !state.pending.busy() && !state.action.busy()).then_some(Message::Refresh)
             ),
+            super::local_action::view(state, palette),
             pending,
             observed_inventory(state, palette),
         ]
@@ -135,6 +136,9 @@ fn device<'a>(
 }
 
 fn status_label(state: &Demo) -> &'static str {
+    if state.action.busy() {
+        return "Local connection request in progress";
+    }
     if state.reading {
         return "Reading local daemon…";
     }
@@ -160,11 +164,11 @@ fn status_label(state: &Demo) -> &'static str {
 fn health_label(state: &Demo) -> &'static str {
     match state.report.as_ref() {
         Some(Ok(report)) => match report.health {
-            Health::Healthy => "No known health problems reported. Read-only.",
-            Health::Degraded => "Daemon reports a health problem. Read-only.",
-            Health::Unknown => "Daemon health unknown. Read-only.",
+            Health::Healthy => "No known health problems reported.",
+            Health::Degraded => "Daemon reports a health problem.",
+            Health::Unknown => "Daemon health unknown.",
         },
-        _ => "No connection changes are performed.",
+        _ => "No daemon health observation.",
     }
 }
 

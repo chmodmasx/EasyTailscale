@@ -12,7 +12,7 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             if state.preview {
                 navigation("Link a device", Page::Enrollment, state.page, palette)
             } else {
-                text("New sign-in not available yet")
+                text("Sign-in uses the local daemon")
                     .size(12)
                     .color(palette.muted)
                     .into()

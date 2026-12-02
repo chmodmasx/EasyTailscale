@@ -1,6 +1,7 @@
 //! Presentation state. Normal mode accepts only a redacted daemon report.
+use crate::local_action::ActionView;
 use crate::pending::PendingView;
-use crate::{PendingReport, StatusReport};
+use crate::{ActionReport, LocalAction, PendingReport, StatusReport};
 use easy_tailscale_core::BackendState;
 use iced::{theme::Mode, widget::qr_code};
 use std::time::Instant;
@@ -32,6 +33,10 @@ pub enum Message {
     PendingRead(u64, PendingReport, Instant),
     PendingExpired(u64),
     PendingTimerEnded,
+    ProposeLocalAction,
+    ConfirmLocalAction,
+    CancelLocalAction,
+    LocalActionFinished(ActionReport),
 }
 
 pub struct Demo {
@@ -44,6 +49,7 @@ pub struct Demo {
     pub report: Option<StatusReport>,
     pub reading: bool,
     pub pending: PendingView,
+    pub action: ActionView,
 }
 
 impl Demo {
@@ -79,6 +85,7 @@ impl Demo {
             report: None,
             reading: false,
             pending: PendingView::default(),
+            action: ActionView::default(),
             data: qr_code::Data::new(SAMPLE).expect("fixed synthetic QR"),
         }
     }
@@ -92,9 +99,10 @@ impl Demo {
     }
 
     pub fn begin_read(&mut self) -> bool {
-        if self.preview || self.reading || self.pending.busy() || self.page != Page::Devices {
+        if self.preview || self.reading || self.pending.busy() || self.action.busy() || self.page != Page::Devices {
             return false;
         }
+        self.action.clear();
         self.report = None;
         self.reading = true;
         true
@@ -105,7 +113,23 @@ impl Demo {
             && self.page == Page::Devices
             && !self.reading
             && !self.pending.busy()
+            && !self.action.busy()
+            && !self.action.confirming()
             && matches!(&self.report, Some(Ok(report)) if report.state == BackendState::NeedsLogin)
+    }
+
+    pub fn local_action_state(&self) -> Option<BackendState> {
+        if self.preview || self.reading || self.pending.busy() || self.action.busy() || self.page != Page::Devices {
+            return None;
+        }
+        self.report.as_ref()?.as_ref().ok().map(|report| report.state)
+    }
+
+    pub fn begin_local_action(&mut self) -> Option<(LocalAction, BackendState)> {
+        let state = self.local_action_state()?;
+        let action = self.action.confirm(state)?;
+        self.report = None;
+        Some((action, state))
     }
 
     pub fn update(&mut self, message: Message) {
@@ -117,6 +141,7 @@ impl Demo {
             Message::Navigate(page) if self.preview || page == Page::Devices => {
                 if !self.preview {
                     self.pending.clear();
+                    self.action.clear();
                 }
                 self.page = page;
             }
@@ -127,7 +152,21 @@ impl Demo {
             }
             Message::PendingRead(id, report, deadline) => self.pending.read(id, report, deadline),
             Message::PendingExpired(id) => self.pending.expire(id),
-            Message::RequestPending | Message::PendingTimerEnded => {}
+            Message::ProposeLocalAction => {
+                if let Some(state) = self.local_action_state() {
+                    self.action.propose(state);
+                }
+            }
+            Message::CancelLocalAction => self.action.clear(),
+            Message::LocalActionFinished(report) if !self.preview => {
+                if self.action.complete(report.request) {
+                    self.report = Some(report.observation);
+                }
+            }
+            Message::RequestPending
+            | Message::PendingTimerEnded
+            | Message::ConfirmLocalAction
+            | Message::LocalActionFinished(_) => {}
             Message::Navigate(_)
             | Message::Connected(_)
             | Message::Refresh

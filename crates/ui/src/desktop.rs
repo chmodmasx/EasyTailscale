@@ -1,8 +1,8 @@
 //! Iced lifecycle and bounded worker dispatch; no CLI dependency.
 use crate::pending::DISPLAY_TIME;
-use crate::{PendingReport, StatusReport};
+use crate::{ActionError, ActionReport, LocalAction, PendingReport, StatusReport};
 use crate::{model, views};
-use easy_tailscale_core::BackendError;
+use easy_tailscale_core::{BackendError, BackendState};
 use easy_tailscale_design_system as design;
 use iced::{Element, Subscription, Task, Theme};
 use model::{Demo, Message};
@@ -11,6 +11,7 @@ use std::time::Instant;
 
 type Probe = fn() -> StatusReport;
 type PendingProbe = fn() -> PendingReport;
+type ActionProbe = fn(LocalAction, BackendState) -> ActionReport;
 
 fn read_task(state: &mut Demo, probe: Probe) -> Task<Message> {
     if !state.begin_read() {
@@ -86,6 +87,30 @@ fn pending_task(state: &mut Demo, probe: PendingProbe) -> Task<Message> {
     ])
 }
 
+fn action_task(state: &mut Demo, action: ActionProbe) -> Task<Message> {
+    let Some((intent, observed)) = state.begin_local_action() else {
+        return Task::none();
+    };
+    let (tx, rx) = iced::futures::channel::oneshot::channel();
+    let unavailable = || ActionReport {
+        request: Err(ActionError::WriteUnconfirmed),
+        observation: Err(BackendError::Unavailable),
+    };
+    if std::thread::Builder::new()
+        .name("local-daemon-intent".into())
+        .spawn(move || {
+            let _ = tx.send(action(intent, observed));
+        })
+        .is_err()
+    {
+        return Task::done(Message::LocalActionFinished(unavailable()));
+    }
+    Task::perform(
+        async move { rx.await.unwrap_or_else(|_| unavailable()) },
+        Message::LocalActionFinished,
+    )
+}
+
 fn boot(preview: bool, probe: Probe) -> (Demo, Task<Message>) {
     let mut state = Demo::new(preview);
     let task = Task::batch([
@@ -100,12 +125,16 @@ fn update(
     message: Message,
     probe: Probe,
     pending: PendingProbe,
+    action: ActionProbe,
 ) -> Task<Message> {
     if matches!(message, Message::Refresh) {
         return read_task(state, probe);
     }
     if matches!(message, Message::RequestPending) {
         return pending_task(state, pending);
+    }
+    if matches!(message, Message::ConfirmLocalAction) {
+        return action_task(state, action);
     }
     let leaving_authorization = !state.preview
         && state.page == model::Page::Enrollment
@@ -132,10 +161,10 @@ fn theme(state: &Demo) -> Theme {
     design::Palette::new(state.dark()).theme()
 }
 
-pub fn run(preview: bool, probe: Probe, pending: PendingProbe) -> iced::Result {
+pub fn run(preview: bool, probe: Probe, pending: PendingProbe, action: ActionProbe) -> iced::Result {
     iced::application(
         move || boot(preview, probe),
-        move |state: &mut Demo, message| update(state, message, probe, pending),
+        move |state: &mut Demo, message| update(state, message, probe, pending, action),
         view,
     )
     .title(if preview {

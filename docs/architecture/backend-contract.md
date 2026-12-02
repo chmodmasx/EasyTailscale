@@ -75,3 +75,5 @@ For UI integration, use ReadObservation rather than separately querying status a
 The app now projects ReadObservation into a narrow UI DaemonReport, dropping backend IDs and scope before presentation. A non-running report cannot expose a device list; refreshing clears the previous report. Inventory errors do not hide valid daemon status. Debug output redacts device names. No connection-control capability is activated.
 
 M2b release-specific interactive enrollment transport findings and unresolved mutation identity/permission gates: [enrollment transport review](../research/enrollment-transport-v1.104.7.md). No mutative adapter enabled.
+
+Separate local-daemon intent is deliberately distinct from ConnectionControl. The desktop confirms the current-daemon scope, serializes read/QR/action work, clears stale status, invokes a fixed release-gated mask in the existing unprivileged process and reconciles every outcome. Independent writers can change the current profile; no profile identity CAS or per-device mutation is promised. Existing operator authorization is required and never set by the GUI. No automatic retry or rollback on ambiguous writes.

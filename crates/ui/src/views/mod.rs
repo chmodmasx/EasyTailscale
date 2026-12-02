@@ -1,5 +1,6 @@
 mod devices;
 mod enrollment;
+mod local_action;
 mod sidebar;
 
 use crate::model::{Demo, Message, Page};

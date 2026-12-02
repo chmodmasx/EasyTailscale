@@ -18,6 +18,7 @@ fn main() -> std::process::ExitCode {
         preview,
         easy_tailscale_app::desktop_read::read_daemon,
         easy_tailscale_app::desktop_read::read_pending_authorization,
+        easy_tailscale_app::desktop_action::apply_local_action,
     ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

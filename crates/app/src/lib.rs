@@ -219,3 +219,6 @@ pub mod desktop_read;
 
 #[cfg(all(feature = "enrollment-events", target_os = "linux"))]
 pub mod enrollment_flow;
+
+#[cfg(feature = "desktop")]
+pub mod desktop_action;

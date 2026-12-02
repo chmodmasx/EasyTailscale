@@ -19,3 +19,8 @@ pub use readout::{DaemonReport, DeviceList, DeviceRow, Presence, StatusReport};
 mod pending;
 #[cfg(feature = "desktop")]
 pub use pending::{PendingQr, PendingReport};
+
+#[cfg(feature = "desktop")]
+mod local_action;
+#[cfg(feature = "desktop")]
+pub use local_action::{ActionError, ActionReport, LocalAction};
