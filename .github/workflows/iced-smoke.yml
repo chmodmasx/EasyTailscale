@@ -21,7 +21,7 @@ permissions:
 jobs:
   software:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       CARGO_TERM_COLOR: always
       CARGO_BUILD_JOBS: 2

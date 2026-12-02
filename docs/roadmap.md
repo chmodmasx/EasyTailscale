@@ -13,3 +13,7 @@
 License choice and trademark review remain open. Do not release or use upstream logos while these questions remain unresolved.
 
 M1a contract gates passed; proceed with M1b and M2 without conflating simulated tests with real daemon behavior; do not block the core on optional features, licensing review (before distribution), Headscale, or precise timed sharing. Feature availability requires tests.
+
+## Current candidate gate
+
+The local-daemon Iced connection candidate remains on the development branch. The adapter formatting failure was addressed using the exact pinned CI diff. The desktop software runner exhausted the old APT download deadline twice; package preparation now separates signed index update, bounded download retries and local installation. The new desktop composition fixture checks operator denial and disconnect/reconnect against the isolated daemon, and reducer tests check confirmation, cancellation, refresh invalidation and uncertain-write reconciliation. These are staged gates, not passing results yet. Actual GUI button activation, public SaaS QR enrollment and native KDE/GNOME runtime remain separate acceptance gates.

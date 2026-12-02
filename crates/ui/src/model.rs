@@ -255,6 +255,50 @@ mod tests {
     }
 
     #[test]
+    fn normal_action_requires_confirmation_and_serializes_operations() {
+        let mut state = Demo::new(false);
+        assert!(state.begin_read());
+        state.update(Message::StatusRead(Ok(running_report())));
+        assert_eq!(state.begin_local_action(), None);
+        state.update(Message::ProposeLocalAction);
+        state.update(Message::CancelLocalAction);
+        assert_eq!(state.begin_local_action(), None);
+        state.update(Message::ProposeLocalAction);
+        assert_eq!(
+            state.begin_local_action(),
+            Some((LocalAction::Disable, BackendState::Running))
+        );
+        assert!(state.report.is_none());
+        assert!(!state.begin_read());
+        assert!(!state.can_request_pending());
+        assert_eq!(state.begin_local_action(), None);
+
+        state.update(Message::LocalActionFinished(ActionReport {
+            request: Err(crate::ActionError::WriteUnconfirmed),
+            observation: Err(BackendError::Unavailable),
+        }));
+        assert!(!state.action.busy());
+        assert_eq!(state.report, Some(Err(BackendError::Unavailable)));
+        assert_eq!(state.begin_local_action(), None);
+        assert!(state.begin_read());
+    }
+
+    #[test]
+    fn refresh_invalidates_confirmation_and_preview_cannot_write() {
+        let mut state = Demo::new(false);
+        assert!(state.begin_read());
+        state.update(Message::StatusRead(Ok(running_report())));
+        state.update(Message::ProposeLocalAction);
+        assert!(state.begin_read());
+        state.update(Message::StatusRead(Ok(running_report())));
+        assert_eq!(state.begin_local_action(), None);
+
+        let mut preview = Demo::with_choice(ThemeChoice::System, Page::Devices);
+        preview.update(Message::ProposeLocalAction);
+        assert_eq!(preview.begin_local_action(), None);
+    }
+
+    #[test]
     fn system_theme_changes_are_followed() {
         let mut state = Demo::with_choice(ThemeChoice::System, Page::Devices);
         state.update(Message::SystemTheme(Mode::Dark));

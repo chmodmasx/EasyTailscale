@@ -209,6 +209,10 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
           done
           echo "Unprivileged desktop artifact permissions: PASS"
           run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reads_actual_devices --nocapture
+          run_user /usr/local/bin/desktop-tests --ignored --exact desktop_action_denial_reconciles_running --nocapture || failure desktop-action-denied
+          # Fixture-only permission change; production UI never sets operator.
+          /usr/bin/tailscale set --operator=nobody >/tmp/desktop-operator.log 2>&1 || failure desktop-fixture-operator
+          run_user /usr/local/bin/desktop-tests --ignored --exact desktop_action_roundtrip_reconciles_actual_daemon --nocapture || failure desktop-action-roundtrip
           run_user mkdir -p /tmp/desktop-home
           run_user env HOME=/tmp/desktop-home xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/01-running.png
           kill "$a"
