@@ -50,6 +50,10 @@ jobs:
   desktop-live:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [desktop, desktop-initial]
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -81,15 +85,13 @@ jobs:
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
-      - name: Run two official daemons in a network-isolated container
-        run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop
-      - name: Exercise initial sign-in in a fresh isolated fixture
-        run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop-initial
+      - name: Exercise actual desktop in a network-isolated container
+        run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" "${{ matrix.scenario }}"
       - name: Upload normal-mode desktop evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: live-desktop-evidence
+          name: live-desktop-evidence-${{ matrix.scenario }}
           path: ${{ runner.temp }}/live-desktop-evidence/*.png
           if-no-files-found: warn
           retention-days: 7
