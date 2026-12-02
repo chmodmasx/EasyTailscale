@@ -222,3 +222,6 @@ pub mod enrollment_flow;
 
 #[cfg(feature = "desktop")]
 pub mod desktop_action;
+
+#[cfg(feature = "desktop")]
+mod desktop_reconcile;

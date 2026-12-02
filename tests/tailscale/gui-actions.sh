@@ -187,22 +187,28 @@ if [[ "$action_mode" == denied ]]; then
   echo "GUI confirmation without operator: daemon remains Running"
 else
   await_daemon Stopped
-  # Reconcile via the visible refresh button, then assert the changed action
-  # width rather than assuming that an acknowledged write means Stopped.
-  wait_buttons 2
-  click_button 0
-  wait_buttons 2
-  read -r result_x result_y result_width <<< "${buttons[1]}"
-  [[ "$result_width" -lt "$initial_width" ]] || gui_fail missing-enable-action
+  # No Refresh click: require the completed action's fresh observation to
+  # change the rendered control. A stale Running control is not sufficient.
+  changed=false
+  for _ in $(seq 1 40); do
+    wait_buttons 2
+    read -r result_x result_y result_width <<< "${buttons[1]}"
+    if [[ "$result_width" -lt "$initial_width" ]]; then changed=true; break; fi
+    sleep 0.25
+  done
+  [[ "$changed" == true ]] || gui_fail missing-automatic-enable-action
   capture_frame "${output%.png}-stopped.png"
   open_confirmation
   click_button 2
   await_daemon Running
-  wait_buttons 2
-  click_button 0
-  wait_buttons 2
-  read -r result_x result_y result_width <<< "${buttons[1]}"
-  [[ "$result_width" == "$initial_width" ]] || gui_fail missing-disconnect-action
+  changed=false
+  for _ in $(seq 1 40); do
+    wait_buttons 2
+    read -r result_x result_y result_width <<< "${buttons[1]}"
+    if [[ "$result_width" == "$initial_width" ]]; then changed=true; break; fi
+    sleep 0.25
+  done
+  [[ "$changed" == true ]] || gui_fail missing-automatic-disconnect-action
   capture_frame "${output%.png}-reconnected.png"
-  echo "GUI confirmation: actual daemon Stopped then Running"
+  echo "GUI confirmation: actual daemon Stopped then Running, UI reconciled without Refresh"
 fi

@@ -26,19 +26,7 @@ pub fn apply_local_action(action: LocalAction, observed: BackendState) -> Action
         LocalIntentError::Query(error) => ActionError::Query(error),
         LocalIntentError::WriteUnconfirmed => ActionError::WriteUnconfirmed,
     });
-    // Always obtain a new status, including after a failed or uncertain write.
-    let mut observation = crate::desktop_read::read_daemon();
-    // A successful initial request may briefly report Starting. Never retry
-    // the write; a bounded read-only reconciliation can reach NeedsLogin.
-    if action == LocalAction::SignIn && request.is_ok() {
-        for _ in 0..4 {
-            if !matches!(&observation, Ok(status) if status.state == BackendState::Starting) {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(250));
-            observation = crate::desktop_read::read_daemon();
-        }
-    }
+    let observation = crate::desktop_reconcile::observe_after(action, request.is_ok());
     ActionReport {
         request,
         observation,

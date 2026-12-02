@@ -53,7 +53,7 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             if let ActionView::Complete(result) = &state.action {
                 let label = match result {
                     Ok(()) => {
-                        "Request accepted. The current daemon observation is shown above; refresh if the transition is still in progress."
+                        "Request accepted. The latest daemon observation is shown above. If the transition is still in progress, refresh status."
                     }
                     Err(ActionError::AccessUnverified) => {
                         "Management access could not be verified. An existing Tailscale operator or administrator is required."
