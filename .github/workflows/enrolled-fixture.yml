@@ -38,7 +38,7 @@ jobs:
         run: |
           python3 tests/tailscale/testcontrol/prepare.py upstream-test-source
           mkdir -p upstream-test-source/cmd/easy-fixture
-          cp tests/tailscale/testcontrol/main.go upstream-test-source/cmd/easy-fixture/main.go
+          cp tests/tailscale/testcontrol/*.go upstream-test-source/cmd/easy-fixture/
           cd upstream-test-source
           GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
       - name: Install pinned Rust
@@ -48,6 +48,7 @@ jobs:
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
+          bash -n tests/tailscale/service-traffic.sh
           bash -n tests/wayland/session.sh
           bash -n tests/wayland/build-pointer.sh
       - name: Run two official daemons in a network-isolated container
@@ -77,7 +78,7 @@ jobs:
         run: |
           python3 tests/tailscale/testcontrol/prepare.py upstream-test-source
           mkdir -p upstream-test-source/cmd/easy-fixture
-          cp tests/tailscale/testcontrol/main.go upstream-test-source/cmd/easy-fixture/main.go
+          cp tests/tailscale/testcontrol/*.go upstream-test-source/cmd/easy-fixture/
           cd upstream-test-source
           GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
       - name: Install native build dependencies
@@ -90,6 +91,7 @@ jobs:
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
+          bash -n tests/tailscale/service-traffic.sh
           bash -n tests/wayland/session.sh
           bash -n tests/wayland/build-pointer.sh
       - name: Exercise actual desktop in a network-isolated container
@@ -108,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [pending, persistence, connection, initial, multi-peer]
+        scenario: [pending, persistence, connection, initial, multi-peer, service-traffic]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -124,7 +126,7 @@ jobs:
         run: |
           python3 tests/tailscale/testcontrol/prepare.py upstream-test-source
           mkdir -p upstream-test-source/cmd/easy-fixture
-          cp tests/tailscale/testcontrol/main.go upstream-test-source/cmd/easy-fixture/main.go
+          cp tests/tailscale/testcontrol/*.go upstream-test-source/cmd/easy-fixture/
           cd upstream-test-source
           GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
       - name: Install pinned Rust
@@ -134,6 +136,7 @@ jobs:
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
+          bash -n tests/tailscale/service-traffic.sh
           bash -n tests/wayland/session.sh
           bash -n tests/wayland/build-pointer.sh
       - name: Run two official daemons in a network-isolated container

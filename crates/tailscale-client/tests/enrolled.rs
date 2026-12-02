@@ -160,3 +160,19 @@ fn four_node_inventory() {
     }
     println!("Four real daemons: three distinct peers verified");
 }
+
+#[test]
+#[ignore = "requires isolated enrolled fixture with explicit operator"]
+fn service_disconnect() {
+    request_local_intent(LocalIntent::Disable, BackendState::Running).expect("disable request");
+    wait_for(BackendState::Stopped);
+    println!("Service gate: actual daemon Stopped");
+}
+
+#[test]
+#[ignore = "requires isolated stopped fixture with explicit operator"]
+fn service_reconnect() {
+    request_local_intent(LocalIntent::Enable, BackendState::Stopped).expect("enable request");
+    wait_for(BackendState::Running);
+    println!("Service gate: actual daemon Running");
+}

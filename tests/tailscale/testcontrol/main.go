@@ -18,6 +18,19 @@ import (
 )
 
 func main() {
+	if len(os.Args) != 1 {
+		switch {
+		case len(os.Args) == 2 && os.Args[1] == "service":
+			fixtureService()
+			return
+		case len(os.Args) == 2 && os.Args[1] == "local-check":
+			os.Exit(fixtureProbe("127.0.0.1", false))
+		case len(os.Args) == 3 && os.Args[1] == "peer-check":
+			os.Exit(fixtureProbe(os.Args[2], true))
+		default:
+			os.Exit(2)
+		}
+	}
 	const address = "127.0.0.1:18080"
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
