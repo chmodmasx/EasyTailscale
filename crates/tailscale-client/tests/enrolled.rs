@@ -132,3 +132,31 @@ fn initial_no_pending_challenge() {
     assert!(matches!(CliStatus.pending_authorization(), Ok(None)));
     println!("Initial fixture: no pending challenge before consent");
 }
+
+#[test]
+#[ignore = "requires isolated four-daemon testcontrol fixture"]
+fn four_node_inventory() {
+    let observation = CliStatus.observe().expect("four-node observation");
+    assert_eq!(observation.status.state, BackendState::Running);
+    let inventory = observation.inventory.unwrap().unwrap();
+    assert_eq!(inventory.tailnet_id, "synthetic-network-a");
+    assert_eq!(inventory.local.name, "fixture-a");
+    assert_eq!(inventory.peers.len(), 3);
+    assert_eq!(inventory.observed_at, observation.status.observed_at);
+    let mut names = Vec::new();
+    for peer in &inventory.peers {
+        assert!(peer.id != inventory.local.id, "duplicate local identity");
+        names.push(peer.name.as_str());
+    }
+    names.sort_unstable();
+    assert_eq!(names, ["fixture-b", "fixture-c", "fixture-d"]);
+    for (index, peer) in inventory.peers.iter().enumerate() {
+        assert!(
+            inventory.peers[index + 1..]
+                .iter()
+                .all(|other| other.id != peer.id),
+            "duplicate peer identity"
+        );
+    }
+    println!("Four real daemons: three distinct peers verified");
+}

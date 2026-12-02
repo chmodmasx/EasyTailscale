@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [pending, persistence, connection, initial]
+        scenario: [pending, persistence, connection, initial, multi-peer]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

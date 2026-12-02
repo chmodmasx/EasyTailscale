@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 control="$(realpath "$1")"
 desktop_mode="${2:-}"
-case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -101,7 +101,7 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
     control=$!
     mkdir -p /var/run/tailscale /tmp/node-a /tmp/node-b
     state_a=mem:
-    if [[ "$EASY_FIXTURE_MODE" == persistence ]]; then state_a=/tmp/node-a/tailscaled.state; fi
+    if [[ "$EASY_FIXTURE_MODE" == persistence || "$EASY_FIXTURE_MODE" == multi-peer ]]; then state_a=/tmp/node-a/tailscaled.state; fi
     start_a() {
       /usr/bin/tailscaled --tun=userspace-networking --port=0 --statedir=/tmp/node-a --state="$state_a" >/tmp/a.log 2>&1 &
       a=$!
@@ -125,7 +125,7 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
     failure() {
       echo "Fixture stage failed: $1" >&2
       /usr/bin/tailscale status --json --peers=false 2>/dev/null | grep -oE '"'"'"BackendState":[[:space:]]*"(NoState|NeedsLogin|NeedsMachineAuth|Stopped|Starting|Running)"'"'"' || true
-      for file in /tmp/a.log /tmp/b.log /tmp/control.log /tmp/up-a.log /tmp/up-b.log; do
+      for file in /tmp/a.log /tmp/b.log /tmp/c.log /tmp/d.log /tmp/control.log /tmp/up-a.log /tmp/up-b.log /tmp/up-c.log /tmp/up-d.log; do
         [[ -f "$file" ]] || continue
         # Only fixed diagnostic categories; never print raw logs.
         for category in "network down" "paused" "connection refused" "deadline exceeded" "panic:" "permission denied" "no route to host" "register" "netmap" "derp" "starting" "running"; do
@@ -169,6 +169,54 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
     echo "Fixture node A enrolled"
     /usr/bin/tailscale --socket=/tmp/b.sock up --login-server=http://127.0.0.1:18080 --hostname=fixture-b --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-b.log 2>&1 || failure enrollment-b
     echo "Fixture node B enrolled"
+    if [[ "$EASY_FIXTURE_MODE" == multi-peer ]]; then
+      # All four daemons remain inside this disposable network namespace.
+      mkdir -p /tmp/node-c /tmp/node-d
+      /usr/bin/tailscaled --tun=userspace-networking --port=0 --statedir=/tmp/node-c --state=mem: --socket=/tmp/c.sock >/tmp/c.log 2>&1 &
+      c=$!
+      /usr/bin/tailscaled --tun=userspace-networking --port=0 --statedir=/tmp/node-d --state=mem: --socket=/tmp/d.sock >/tmp/d.log 2>&1 &
+      d=$!
+      trap "kill \$a \$b \$c \$d \$control 2>/dev/null || true; wait \$a \$b \$c \$d \$control 2>/dev/null || true" EXIT
+      ready=false
+      for i in $(seq 1 60); do
+        kill -0 "$a" "$b" "$c" "$d" "$control"
+        if /usr/bin/tailscale --socket=/tmp/c.sock status --json --peers=false >/dev/null 2>&1 &&
+           /usr/bin/tailscale --socket=/tmp/d.sock status --json --peers=false >/dev/null 2>&1; then
+          ready=true
+          break
+        fi
+        sleep 0.2
+      done
+      test "$ready" = true || failure multi-peer-sockets
+      /usr/bin/tailscale --socket=/tmp/c.sock up --login-server=http://127.0.0.1:18080 --hostname=fixture-c --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-c.log 2>&1 || failure enrollment-c
+      /usr/bin/tailscale --socket=/tmp/d.sock up --login-server=http://127.0.0.1:18080 --hostname=fixture-d --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-d.log 2>&1 || failure enrollment-d
+      assert_four_nodes() {
+        for i in $(seq 1 80); do
+          if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact four_node_inventory --nocapture >/tmp/multi-result.log 2>&1; then
+            cat /tmp/multi-result.log
+            return 0
+          fi
+          sleep 0.25
+        done
+        return 1
+      }
+      assert_four_nodes || failure multi-peer-inventory
+      read_id() {
+        /usr/bin/tailscale status --json --peers=false 2>/dev/null |
+          grep -m1 -oE "\\\"ID\\\":[[:space:]]*\\\"TESTCTRL[0-9a-f]+\\\""
+      }
+      before="$(read_id)"
+      test -n "$before"
+      test -s "$state_a"
+      kill "$a"
+      wait "$a" || true
+      start_a
+      assert_four_nodes || failure multi-peer-restart
+      after="$(read_id)"
+      test "$before" = "$after" || failure multi-peer-identity
+      echo "Four-daemon persistence: same local identity and three peers after daemon restart"
+      exit 0
+    fi
     # Poll the typed assertion, not raw JSON or logs. Never print a failed payload.
     for i in $(seq 1 50); do
       if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact enrolled_inventory --nocapture >/tmp/result.log 2>&1; then
