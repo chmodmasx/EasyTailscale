@@ -24,3 +24,6 @@ pub use pending::{PendingQr, PendingReport};
 mod local_action;
 #[cfg(feature = "desktop")]
 pub use local_action::{ActionError, ActionReport, LocalAction};
+
+#[cfg(feature = "desktop")]
+mod refresh_clock;

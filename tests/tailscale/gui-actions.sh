@@ -211,4 +211,38 @@ else
   [[ "$changed" == true ]] || gui_fail missing-automatic-disconnect-action
   capture_frame "${output%.png}-reconnected.png"
   echo "GUI confirmation: actual daemon Stopped then Running, UI reconciled without Refresh"
+
+  # External operations use the typed adapter from a different process,
+  # not an injected UI message or a click on the Refresh control.
+  /usr/local/bin/adapter-tests --ignored --exact service_disconnect --nocapture || gui_fail external-stop
+  await_daemon Stopped
+  changed=false
+  for _ in $(seq 1 60); do
+    if found="$(find_buttons)"; then
+      mapfile -t buttons <<< "$found"
+      if [[ "${#buttons[@]}" == 2 ]]; then
+        read -r result_x result_y result_width <<< "${buttons[1]}"
+        if [[ "$result_width" -lt "$initial_width" ]]; then changed=true; break; fi
+      fi
+    fi
+    sleep 0.25
+  done
+  [[ "$changed" == true ]] || gui_fail missing-external-stop-observation
+  capture_frame "${output%.png}-external-stopped.png"
+  /usr/local/bin/adapter-tests --ignored --exact service_reconnect --nocapture || gui_fail external-reconnect
+  await_daemon Running
+  changed=false
+  for _ in $(seq 1 60); do
+    if found="$(find_buttons)"; then
+      mapfile -t buttons <<< "$found"
+      if [[ "${#buttons[@]}" == 2 ]]; then
+        read -r result_x result_y result_width <<< "${buttons[1]}"
+        if [[ "$result_width" == "$initial_width" ]]; then changed=true; break; fi
+      fi
+    fi
+    sleep 0.25
+  done
+  [[ "$changed" == true ]] || gui_fail missing-external-reconnect-observation
+  capture_frame "${output%.png}-external-reconnected.png"
+  echo "External adapter stop/reconnect observed by native Wayland desktop without Refresh: PASS"
 fi

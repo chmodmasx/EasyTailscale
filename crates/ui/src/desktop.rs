@@ -13,8 +13,13 @@ type Probe = fn() -> StatusReport;
 type PendingProbe = fn() -> PendingReport;
 type ActionProbe = fn(LocalAction, BackendState) -> ActionReport;
 
-fn read_task(state: &mut Demo, probe: Probe) -> Task<Message> {
-    if !state.begin_read() {
+fn read_task(state: &mut Demo, probe: Probe, automatic: bool) -> Task<Message> {
+    let started = if automatic {
+        state.begin_auto_read()
+    } else {
+        state.begin_read()
+    };
+    if !started {
         return Task::none();
     }
     let (sender, receiver) = iced::futures::channel::oneshot::channel();
@@ -115,7 +120,12 @@ fn boot(preview: bool, probe: Probe) -> (Demo, Task<Message>) {
     let mut state = Demo::new(preview);
     let task = Task::batch([
         iced::system::theme().map(Message::SystemTheme),
-        read_task(&mut state, probe),
+        read_task(&mut state, probe, false),
+        if preview {
+            Task::none()
+        } else {
+            crate::refresh_clock::next_tick()
+        },
     ]);
     (state, task)
 }
@@ -128,7 +138,16 @@ fn update(
     action: ActionProbe,
 ) -> Task<Message> {
     if matches!(message, Message::Refresh) {
-        return read_task(state, probe);
+        return read_task(state, probe, false);
+    }
+    if matches!(message, Message::AutoRefresh) {
+        if state.preview {
+            return Task::none();
+        }
+        return Task::batch([
+            read_task(state, probe, true),
+            crate::refresh_clock::next_tick(),
+        ]);
     }
     if matches!(message, Message::RequestPending) {
         return pending_task(state, pending, false);
@@ -151,7 +170,7 @@ fn update(
         return pending_task(state, pending, true);
     }
     if leaving_authorization || pending_finished {
-        return read_task(state, probe);
+        return read_task(state, probe, false);
     }
     Task::none()
 }

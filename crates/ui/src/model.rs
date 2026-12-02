@@ -28,6 +28,8 @@ pub enum Message {
     Navigate(Page),
     Connected(bool),
     Refresh,
+    AutoRefresh,
+    RefreshClockEnded,
     StatusRead(StatusReport),
     RequestPending,
     PendingRead(u64, PendingReport, Instant),
@@ -48,6 +50,7 @@ pub struct Demo {
     pub data: qr_code::Data,
     pub report: Option<StatusReport>,
     pub reading: bool,
+    pub auto_reading: bool,
     pub pending: PendingView,
     pub action: ActionView,
 }
@@ -84,6 +87,7 @@ impl Demo {
             connected: true,
             report: None,
             reading: false,
+            auto_reading: false,
             pending: PendingView::default(),
             action: ActionView::default(),
             data: qr_code::Data::new(SAMPLE).expect("fixed synthetic QR"),
@@ -98,18 +102,33 @@ impl Demo {
         }
     }
 
+    fn can_begin_read(&self) -> bool {
+        !self.preview
+            && !self.reading
+            && !self.pending.busy()
+            && !self.action.busy()
+            && self.page == Page::Devices
+    }
+
     pub fn begin_read(&mut self) -> bool {
-        if self.preview
-            || self.reading
-            || self.pending.busy()
-            || self.action.busy()
-            || self.page != Page::Devices
-        {
+        if !self.can_begin_read() {
             return false;
         }
         self.action.clear();
         self.report = None;
         self.reading = true;
+        self.auto_reading = false;
+        true
+    }
+
+    pub fn begin_auto_read(&mut self) -> bool {
+        if !self.can_begin_read() || self.action.confirming() {
+            return false;
+        }
+        // Keep the previous observation visible until the bounded read
+        // completes. Mutations and pending requests remain serialized.
+        self.reading = true;
+        self.auto_reading = true;
         true
     }
 
@@ -171,8 +190,20 @@ impl Demo {
             }
             Message::Connected(value) if self.preview => self.connected = value,
             Message::StatusRead(report) if self.reading && !self.preview => {
+                if self.auto_reading {
+                    let previous = self.report.as_ref().map(|report| {
+                        report.as_ref().map(|status| status.state).map_err(|error| *error)
+                    });
+                    let current = report.as_ref().map(|status| status.state).map_err(|error| *error);
+                    if previous != Some(current) {
+                        // An external state change supersedes the old action
+                        // result, but an unchanged state preserves its feedback.
+                        self.action.clear();
+                    }
+                }
                 self.report = Some(report);
                 self.reading = false;
+                self.auto_reading = false;
             }
             Message::PendingRead(id, report, deadline) => self.pending.read(id, report, deadline),
             Message::PendingExpired(id) => self.pending.expire(id),
@@ -194,6 +225,8 @@ impl Demo {
             Message::Navigate(_)
             | Message::Connected(_)
             | Message::Refresh
+            | Message::AutoRefresh
+            | Message::RefreshClockEnded
             | Message::StatusRead(_) => {}
         }
     }
@@ -340,6 +373,77 @@ mod tests {
         state.update(Message::LocalActionFinished(report.clone()));
         assert!(state.can_request_pending());
         assert!(!state.should_open_pending(&report));
+    }
+
+    #[test]
+    fn automatic_read_keeps_observation_but_serializes_all_operations() {
+        let mut state = Demo::new(false);
+        assert!(state.begin_read());
+        state.update(Message::StatusRead(Ok(running_report())));
+        assert!(state.begin_auto_read());
+        assert!(state.auto_reading);
+        assert_eq!(state.report, Some(Ok(running_report())));
+        assert!(!state.begin_auto_read());
+        assert!(!state.begin_read());
+        assert!(!state.can_request_pending());
+        state.update(Message::ProposeLocalAction);
+        assert!(!state.action.confirming());
+        assert_eq!(state.begin_local_action(), None);
+        state.update(Message::StatusRead(Err(BackendError::Unavailable)));
+        assert!(!state.reading);
+        assert!(!state.auto_reading);
+        assert_eq!(state.report, Some(Err(BackendError::Unavailable)));
+    }
+
+    #[test]
+    fn automatic_read_preserves_consent_dialog_and_never_opens_enrollment() {
+        let mut state = Demo::new(false);
+        assert!(state.begin_read());
+        state.update(Message::StatusRead(Ok(running_report())));
+        state.update(Message::ProposeLocalAction);
+        assert!(!state.begin_auto_read());
+        assert!(state.action.confirming());
+        state.update(Message::CancelLocalAction);
+        assert!(state.begin_auto_read());
+        let mut status = running_report();
+        status.state = BackendState::NeedsLogin;
+        state.update(Message::StatusRead(Ok(status)));
+        assert_eq!(state.page, Page::Devices);
+        assert!(state.can_request_pending());
+        let (tx, _rx) = std::sync::mpsc::channel();
+        state.pending.begin(tx).unwrap();
+        state.page = Page::Enrollment;
+        assert!(!state.begin_auto_read());
+    }
+
+    #[test]
+    fn automatic_read_retains_action_feedback_until_state_changes() {
+        let mut state = Demo::new(false);
+        assert!(state.begin_read());
+        state.update(Message::StatusRead(Ok(running_report())));
+        state.update(Message::ProposeLocalAction);
+        assert!(state.begin_local_action().is_some());
+        assert!(!state.begin_auto_read());
+        state.update(Message::LocalActionFinished(ActionReport {
+            request: Err(crate::ActionError::AccessUnverified),
+            observation: Ok(running_report()),
+        }));
+        assert!(state.begin_auto_read());
+        state.update(Message::StatusRead(Ok(running_report())));
+        assert!(matches!(state.action, ActionView::Complete(Err(crate::ActionError::AccessUnverified))));
+        assert!(state.begin_auto_read());
+        let mut stopped = running_report();
+        stopped.state = BackendState::Stopped;
+        state.update(Message::StatusRead(Ok(stopped)));
+        assert!(matches!(state.action, ActionView::Idle));
+        assert_eq!(state.local_action_state(), Some(BackendState::Stopped));
+    }
+
+    #[test]
+    fn automatic_read_is_disabled_in_preview() {
+        let mut state = Demo::with_choice(ThemeChoice::System, Page::Devices);
+        assert!(!state.begin_auto_read());
+        assert!(!state.reading);
     }
 
     #[test]

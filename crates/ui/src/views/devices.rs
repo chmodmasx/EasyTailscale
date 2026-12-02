@@ -140,7 +140,7 @@ fn status_label(state: &Demo) -> &'static str {
     if state.action.busy() {
         return "Local connection request in progress";
     }
-    if state.reading {
+    if state.reading && !state.auto_reading {
         return "Reading local daemon…";
     }
     match state.report.as_ref() {
@@ -163,6 +163,9 @@ fn status_label(state: &Demo) -> &'static str {
 }
 
 fn health_label(state: &Demo) -> &'static str {
+    if state.auto_reading {
+        return "Refreshing last daemon observation…";
+    }
     match state.report.as_ref() {
         Some(Ok(report)) => match report.health {
             Health::Healthy => "No known health problems reported.",
