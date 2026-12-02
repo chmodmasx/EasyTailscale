@@ -176,3 +176,31 @@ fn service_reconnect() {
     wait_for(BackendState::Running);
     println!("Service gate: actual daemon Running");
 }
+
+#[test]
+#[ignore = "requires isolated fixture restarted after explicit disconnect"]
+fn stopped_after_restart() {
+    // Startup may be temporarily unavailable; a Running observation is
+    // already a failure, not something to wait away.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        match CliStatus.status() {
+            Ok(status) if status.state == BackendState::Stopped => break,
+            Ok(status) if status.state == BackendState::Running => {
+                panic!("FIXTURE_CHECK: unexpected-reconnect");
+            }
+            _ if std::time::Instant::now() >= deadline => {
+                panic!("FIXTURE_CHECK: stopped-restart-timeout");
+            }
+            _ => std::thread::sleep(std::time::Duration::from_millis(200)),
+        }
+    }
+    // Confirm sustained Stopped status without any mutation.
+    for _ in 0..12 {
+        let observed = CliStatus.observe().expect("stopped observation");
+        assert_eq!(observed.status.state, BackendState::Stopped);
+        assert!(observed.inventory.unwrap().is_none());
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    println!("Explicit disconnect persisted across daemon restart: PASS");
+}
