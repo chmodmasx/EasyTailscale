@@ -30,3 +30,8 @@ pub use enrollment_stream::{AuthChallenge, EnrollmentEvent, EnrollmentStream, St
 
 #[cfg(all(feature = "cli", target_os = "linux"))]
 mod process;
+
+#[cfg(all(feature = "cli", target_os = "linux"))]
+mod pending_authorization;
+#[cfg(all(feature = "cli", target_os = "linux"))]
+pub use pending_authorization::decode_pending_authorization;

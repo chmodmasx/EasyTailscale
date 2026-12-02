@@ -14,3 +14,8 @@ pub use desktop::run;
 mod readout;
 #[cfg(feature = "desktop")]
 pub use readout::{DaemonReport, DeviceList, DeviceRow, Presence, StatusReport};
+
+#[cfg(feature = "desktop")]
+mod pending;
+#[cfg(feature = "desktop")]
+pub use pending::{PendingQr, PendingReport};

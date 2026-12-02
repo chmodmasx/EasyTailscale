@@ -14,6 +14,21 @@ const AUTH_PREFIX: &str = "https://login.tailscale.com/a/";
 pub struct AuthChallenge(String);
 
 impl AuthChallenge {
+    pub(crate) fn official(url: String) -> Result<Self, StreamError> {
+        let token = url
+            .strip_prefix(AUTH_PREFIX)
+            .ok_or(StreamError::Unsupported)?;
+        if token.is_empty()
+            || token.len() > 256
+            || !token
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        {
+            return Err(StreamError::Unsupported);
+        }
+        Ok(Self(url))
+    }
+
     pub fn url(&self) -> &str {
         &self.0
     }
@@ -60,18 +75,7 @@ fn event(dto: EventDto) -> Result<EnrollmentEvent, StreamError> {
     }
     match (dto.backend_state.as_deref(), dto.auth_url) {
         (Some("NeedsLogin"), Some(url)) => {
-            let token = url
-                .strip_prefix(AUTH_PREFIX)
-                .ok_or(StreamError::Unsupported)?;
-            if token.is_empty()
-                || token.len() > 256
-                || !token
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
-            {
-                return Err(StreamError::Unsupported);
-            }
-            Ok(EnrollmentEvent::Challenge(AuthChallenge(url)))
+            AuthChallenge::official(url).map(EnrollmentEvent::Challenge)
         }
         (Some("NeedsMachineAuth"), None) => Ok(EnrollmentEvent::ApprovalPending),
         (Some("Running"), None) => Ok(EnrollmentEvent::RunningReported),

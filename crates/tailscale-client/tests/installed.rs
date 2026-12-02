@@ -27,6 +27,7 @@ fn installed_cli_without_daemon() {
 fn installed_cli_unregistered_daemon() {
     let status = CliStatus.status().expect("real installed CLI status");
     assert_eq!(status.state, BackendState::NeedsLogin);
+    assert!(CliStatus.pending_authorization().expect("pending authorization read").is_none());
     assert_eq!(status.connection_control, Capability::Unknown);
     assert!(status.profile.is_none());
     assert!(status.peers.is_empty());

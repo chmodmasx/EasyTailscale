@@ -1,5 +1,8 @@
 //! Iced lifecycle and bounded worker dispatch; no CLI dependency.
-use crate::StatusReport;
+use crate::{PendingReport, StatusReport};
+use crate::pending::DISPLAY_TIME;
+use std::sync::mpsc;
+use std::time::Instant;
 use crate::{model, views};
 use easy_tailscale_core::BackendError;
 use easy_tailscale_design_system as design;
@@ -7,6 +10,7 @@ use iced::{Element, Subscription, Task, Theme};
 use model::{Demo, Message};
 
 type Probe = fn() -> StatusReport;
+type PendingProbe = fn() -> PendingReport;
 
 fn read_task(state: &mut Demo, probe: Probe) -> Task<Message> {
     if !state.begin_read() {
@@ -28,6 +32,47 @@ fn read_task(state: &mut Demo, probe: Probe) -> Task<Message> {
     )
 }
 
+fn pending_task(state: &mut Demo, probe: PendingProbe) -> Task<Message> {
+    if !state.can_request_pending() {
+        return Task::none();
+    }
+    let (cancel_tx, cancel_rx) = mpsc::channel();
+    let Some(id) = state.pending.begin(cancel_tx) else {
+        return Task::none();
+    };
+    state.page = model::Page::Enrollment;
+    let (result_tx, result_rx) = iced::futures::channel::oneshot::channel();
+    let (timer_tx, timer_rx) = iced::futures::channel::oneshot::channel();
+    if std::thread::Builder::new()
+        .name("pending-authorization".into())
+        .spawn(move || {
+            let report = probe();
+            let has_qr = matches!(&report, Ok(Some(_)));
+            let deadline = Instant::now() + DISPLAY_TIME;
+            if result_tx.send((report, deadline)).is_ok() && has_qr
+                && matches!(cancel_rx.recv_timeout(deadline.saturating_duration_since(Instant::now())), Err(mpsc::RecvTimeoutError::Timeout))
+            {
+                let _ = timer_tx.send(());
+            }
+        })
+        .is_err()
+    {
+        return Task::done(Message::PendingRead(id, Err(BackendError::Unavailable), Instant::now()));
+    }
+    Task::batch([
+        Task::perform(
+            async move {
+                result_rx.await.unwrap_or((Err(BackendError::Unavailable), Instant::now()))
+            },
+            move |(report, deadline)| Message::PendingRead(id, report, deadline),
+        ),
+        Task::perform(
+            async move { timer_rx.await.is_ok() },
+            move |expired| if expired { Message::PendingExpired(id) } else { Message::PendingTimerEnded },
+        ),
+    ])
+}
+
 fn boot(preview: bool, probe: Probe) -> (Demo, Task<Message>) {
     let mut state = Demo::new(preview);
     let task = Task::batch([
@@ -37,9 +82,12 @@ fn boot(preview: bool, probe: Probe) -> (Demo, Task<Message>) {
     (state, task)
 }
 
-fn update(state: &mut Demo, message: Message, probe: Probe) -> Task<Message> {
+fn update(state: &mut Demo, message: Message, probe: Probe, pending: PendingProbe) -> Task<Message> {
     if matches!(message, Message::Refresh) {
         return read_task(state, probe);
+    }
+    if matches!(message, Message::RequestPending) {
+        return pending_task(state, pending);
     }
     state.update(message);
     Task::none()
@@ -57,10 +105,10 @@ fn theme(state: &Demo) -> Theme {
     design::Palette::new(state.dark()).theme()
 }
 
-pub fn run(preview: bool, probe: Probe) -> iced::Result {
+pub fn run(preview: bool, probe: Probe, pending: PendingProbe) -> iced::Result {
     iced::application(
         move || boot(preview, probe),
-        move |state: &mut Demo, message| update(state, message, probe),
+        move |state: &mut Demo, message| update(state, message, probe, pending),
         view,
     )
     .title(if preview {

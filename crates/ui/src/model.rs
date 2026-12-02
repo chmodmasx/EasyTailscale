@@ -1,5 +1,8 @@
 //! Presentation state. Normal mode accepts only a redacted daemon report.
-use crate::StatusReport;
+use crate::{PendingReport, StatusReport};
+use crate::pending::PendingView;
+use easy_tailscale_core::BackendState;
+use std::time::Instant;
 use iced::{theme::Mode, widget::qr_code};
 
 pub const SAMPLE: &str = "https://example.invalid/easy-tailscale-smoke";
@@ -25,6 +28,10 @@ pub enum Message {
     Connected(bool),
     Refresh,
     StatusRead(StatusReport),
+    RequestPending,
+    PendingRead(u64, PendingReport, Instant),
+    PendingExpired(u64),
+    PendingTimerEnded,
 }
 
 pub struct Demo {
@@ -36,6 +43,7 @@ pub struct Demo {
     pub data: qr_code::Data,
     pub report: Option<StatusReport>,
     pub reading: bool,
+    pub pending: PendingView,
 }
 
 impl Demo {
@@ -70,6 +78,7 @@ impl Demo {
             connected: true,
             report: None,
             reading: false,
+            pending: PendingView::default(),
             data: qr_code::Data::new(SAMPLE).expect("fixed synthetic QR"),
         }
     }
@@ -83,12 +92,19 @@ impl Demo {
     }
 
     pub fn begin_read(&mut self) -> bool {
-        if self.preview || self.reading {
+        if self.preview || self.reading || self.pending.busy() || self.page != Page::Devices {
             return false;
         }
         self.report = None;
         self.reading = true;
         true
+    }
+
+    pub fn can_request_pending(&self) -> bool {
+        !self.preview
+            && !self.reading
+            && !self.pending.busy()
+            && matches!(&self.report, Some(Ok(report)) if report.state == BackendState::NeedsLogin)
     }
 
     pub fn update(&mut self, message: Message) {
@@ -97,12 +113,20 @@ impl Demo {
             Message::SystemTheme(mode) => {
                 self.system_dark = matches!(mode, Mode::Dark);
             }
-            Message::Navigate(page) if self.preview || page == Page::Devices => self.page = page,
+            Message::Navigate(page) if self.preview || page == Page::Devices => {
+                if !self.preview {
+                    self.pending.clear();
+                }
+                self.page = page;
+            }
             Message::Connected(value) if self.preview => self.connected = value,
             Message::StatusRead(report) if self.reading && !self.preview => {
                 self.report = Some(report);
                 self.reading = false;
             }
+            Message::PendingRead(id, report, deadline) => self.pending.read(id, report, deadline),
+            Message::PendingExpired(id) => self.pending.expire(id),
+            Message::RequestPending | Message::PendingTimerEnded => {}
             Message::Navigate(_)
             | Message::Connected(_)
             | Message::Refresh

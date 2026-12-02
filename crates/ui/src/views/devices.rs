@@ -22,7 +22,12 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             .padding(20)
             .width(Fill)
             .style(move |_| design::card(palette.card)),
-            button("Refresh status").on_press_maybe((!state.reading).then_some(Message::Refresh)),
+            button("Refresh status").on_press_maybe((!state.reading && !state.pending.busy()).then_some(Message::Refresh)),
+            if state.can_request_pending() {
+                button("Check pending sign-in").on_press(Message::RequestPending).into()
+            } else {
+                space::vertical().height(0).into()
+            },
             observed_inventory(state, palette),
         ]
         .spacing(16)

@@ -14,7 +14,11 @@ fn main() -> std::process::ExitCode {
         }
     };
 
-    match easy_tailscale_ui::run(preview, easy_tailscale_app::desktop_read::read_daemon) {
+    match easy_tailscale_ui::run(
+        preview,
+        easy_tailscale_app::desktop_read::read_daemon,
+        easy_tailscale_app::desktop_read::read_pending_authorization,
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("Unable to start desktop: {error}");

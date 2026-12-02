@@ -12,7 +12,7 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             if state.preview {
                 navigation("Link a device", Page::Enrollment, state.page, palette)
             } else {
-                text("Enrollment not available yet")
+                text("New sign-in not available yet")
                     .size(12)
                     .color(palette.muted)
                     .into()

@@ -3,7 +3,7 @@
 use easy_tailscale_tailscale_client::{
     CliStatus, ObservedDevice, ReadObservation, ReportedPresence,
 };
-use easy_tailscale_ui::{DaemonReport, DeviceList, DeviceRow, Presence, StatusReport};
+use easy_tailscale_ui::{DaemonReport, DeviceList, DeviceRow, PendingQr, PendingReport, Presence, StatusReport};
 
 fn row(device: ObservedDevice) -> DeviceRow {
     DeviceRow {
@@ -34,6 +34,13 @@ fn project(observation: ReadObservation) -> DaemonReport {
 
 pub fn read_daemon() -> StatusReport {
     CliStatus.observe().map(project)
+}
+
+/// Explicit request only; separate from the regular status report.
+pub fn read_pending_authorization() -> PendingReport {
+    CliStatus.pending_authorization().map(|challenge| {
+        challenge.map(|challenge| PendingQr::from_verified_url(challenge.url()))
+    })
 }
 
 #[cfg(test)]
