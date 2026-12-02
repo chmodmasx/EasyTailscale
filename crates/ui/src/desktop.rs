@@ -110,8 +110,11 @@ fn update(
     let leaving_authorization = !state.preview
         && state.page == model::Page::Enrollment
         && matches!(message, Message::Navigate(model::Page::Devices));
+    let pending_finished = !state.preview
+        && state.page == model::Page::Devices
+        && matches!(message, Message::PendingRead(..));
     state.update(message);
-    if leaving_authorization {
+    if leaving_authorization || pending_finished {
         return read_task(state, probe);
     }
     Task::none()
