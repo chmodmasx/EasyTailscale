@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced only by capture-normal.sh in the network-isolated synthetic fixture.
-# Real X11 mouse clicks; no production flags, message injection or OCR.
+# Native Wayland pointer events via the private Sway seat; no production hooks.
 # The 800x560 light-theme geometry and blue button locator are test contracts.
 # A changed visual layout fails explicitly instead of blindly clicking.
 gui_fail() {
@@ -10,13 +10,17 @@ gui_fail() {
 }
 capture_frame() {
   kill -0 "$pid" || return 1
-  import -window "$window" "$1" || return 1
+  capture_wayland "$1" || return 1
   test -s "$1" || return 1
   chmod a+r "$1"
 }
 mouse_click() {
-  xdotool mousemove --window "$window" "$1" "$2" click 1
-  xdotool mousemove --window "$window" 790 10
+  swaymsg -q seat seat0 cursor set "$1" "$2"
+  sleep 0.1
+  swaymsg -q seat seat0 cursor press button1
+  sleep 0.1
+  swaymsg -q seat seat0 cursor release button1
+  swaymsg -q seat seat0 cursor set 790 10
 }
 frame="$HOME/action-frame.png"
 find_buttons() {

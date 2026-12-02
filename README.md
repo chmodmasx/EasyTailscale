@@ -2,12 +2,12 @@
 
 An independent, unofficial Linux desktop client for Tailscale, focused on making private networking as simple as pairing Bluetooth devices.
 
-**Status:** M1a core contracts validated; M1b native desktop integration in progress, pre-alpha; not yet a usable client.
+**Status:** pre-alpha; local daemon integration and multi-peer persistence validated on the previous candidate. Wayland-only migration is in progress; no production release.
 
 ## Product principles
 
 - Connect N authorized devices, not only a pair of machines.
-- Rust + Iced; native Linux desktop experience inspired by macOS simplicity, without proprietary Apple assets.
+- Rust + Iced; native Wayland-only Linux desktop experience inspired by macOS simplicity, without proprietary Apple assets. X11 sessions are outside the target scope.
 - No terminal required for normal workflows. Prefer graphical authorization and the official Tailscale QR login.
 - Persistent device enrollment and explicitly authorized temporary access are distinct features.
 - Reuse the official Tailscale daemon; no custom VPN protocol or coordination service in the initial release.
@@ -32,7 +32,7 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 
 ## Development
 
-The workspace includes toolkit-independent domain contracts, an enrollment state machine, profile-scoped peer inventory, a connection controller and local operation coordination. Iced 0.14 is integrated through optional workspace features; normal startup requests a read-only daemon observation. Synthetic data is only available in explicit preview mode. Read-only daemon status is implemented; no mutations or installer yet.
+The workspace includes toolkit-independent domain contracts, an enrollment state machine, profile-scoped peer inventory, a connection controller and local operation coordination. Iced 0.14 is integrated through optional workspace features; normal startup requests a read-only daemon observation. Synthetic data is only available in explicit preview mode. Local connection control and initial sign-in are implemented with explicit confirmation, fresh status and pinned daemon compatibility. Production SaaS sign-in and installer remain unvalidated.
 
 ```sh
 cargo test --workspace --no-default-features --locked
@@ -41,7 +41,7 @@ cargo run --locked -p easy-tailscale-app --features desktop -- --preview
 cargo build --locked -p easy-tailscale-app --features gpu
 ```
 
-Core CI checks that the activated graph contains only workspace crates. The root lockfile includes the optional graphical graph, so registry metadata may be required for Cargo resolution even in a core build. Rust 1.88.0 is the currently tested baseline. The GUI feasibility baseline passed X11 and native Wayland/Weston with both themes and QR decoding. The migrated workspace implementation is undergoing its own validation.
+Core CI checks that the activated graph contains only workspace crates. The root lockfile includes the optional graphical graph, so registry metadata may be required for Cargo resolution even in a core build. Rust 1.88.0 is the currently tested baseline. The historical GUI baseline passed X11 and nested Wayland. The new target is native Wayland only, with a headless compositor and no X server in CI; certification is pending. KDE and GNOME native runtime checks remain separate.
 
 ## Naming and licensing
 

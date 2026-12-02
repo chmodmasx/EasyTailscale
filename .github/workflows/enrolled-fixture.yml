@@ -2,9 +2,12 @@ name: Enrolled integration fixture
 
 on:
   push:
-    branches: [main, 'development/m2a-readonly']
+    branches: [main, 'development/m2a-readonly', 'development/wayland-only']
     paths:
       - 'tests/tailscale/**'
+      - 'tests/wayland/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - 'crates/app/**'
       - 'crates/ui/**'
       - 'crates/design-system/**'
@@ -40,11 +43,15 @@ jobs:
           GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
       - name: Install pinned Rust
         run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Prepare candidate lockfile
+        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Check harness shell syntax
         run: |
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
+          bash -n tests/wayland/session.sh
+          bash -n tests/wayland/build-pointer.sh
       - name: Run two official daemons in a network-isolated container
         run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture"
   desktop-live:
@@ -77,14 +84,18 @@ jobs:
           GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
       - name: Install native build dependencies
         run: |
-          sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev
+          sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev
       - name: Install pinned Rust
         run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Prepare candidate lockfile
+        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Check harness shell syntax
         run: |
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
+          bash -n tests/wayland/session.sh
+          bash -n tests/wayland/build-pointer.sh
       - name: Exercise actual desktop in a network-isolated container
         run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" "${{ matrix.scenario }}"
       - name: Upload normal-mode desktop evidence
@@ -122,10 +133,14 @@ jobs:
           GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
       - name: Install pinned Rust
         run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Prepare candidate lockfile
+        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Check harness shell syntax
         run: |
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
+          bash -n tests/wayland/session.sh
+          bash -n tests/wayland/build-pointer.sh
       - name: Run two official daemons in a network-isolated container
         run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" "${{ matrix.scenario }}"

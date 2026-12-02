@@ -1,7 +1,8 @@
-# Desktop GUI graphical regression tests
+# Native Wayland GUI smoke
 
-The isolated feasibility executable was validated in run 46634001958, then migrated into the original ui/design-system crates. The capture scripts now launch the workspace desktop executable with explicit --preview. Normal startup does not display synthetic peers or a working connection. Preview uses only example.invalid and synthetic devices; no real daemon calls.
+Run on Ubuntu 24.04 with sway, grim, jq, imagemagick, zbar-tools and fonts-dejavu-core. Run as an ordinary user; no hardware GPU or X server is needed. The private Sway compositor uses headless/Pixman and disables XWayland. The script checks an actual xdg_shell surface and decodes the synthetic QR in both themes. Live daemon interaction uses the separate isolated enrolled fixture with the same compositor module. Historical X11 captures are not part of the target.
 
-X11 and native Wayland/Weston capture paths verify both themes and exact QR payloads. No desktop VM, real enrollment, physical GPU or accessibility certification is implied. wgpu build is a separate gate. Root Cargo.lock incorporates the validated candidate graph; builds use --locked.
-
-Run from the repository root: cargo build --locked -p easy-tailscale-app --features desktop
+```sh
+cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
+bash tests/iced-smoke/capture-wayland.sh target/debug/easy-tailscale-app /tmp/easy-wayland-evidence
+```

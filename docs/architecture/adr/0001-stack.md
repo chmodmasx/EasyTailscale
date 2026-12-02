@@ -9,3 +9,7 @@ References: https://iced.rs/ ; https://github.com/iced-rs/iced/releases ; https:
 ## Audit amendment (2026-12-01)
 
 Retain Iced 0.14.0 as candidate; built-in qr_code, linux-theme-detection, Wayland/X11 and software renderer are available. Upstream accessibility integration remains incomplete; do not claim full screen reader support. Validate actual dependency MSRV, renderer fallback and compositor integration. See ../backend-contract.md and ../../research/linux-iced.md.
+
+## Accepted amendment (2026-12-02): native Wayland only
+
+The project owner approved dropping X11. Keep Rust + Iced 0.14, Tiny Skia and optional WGPU. Remove the X11 feature at the workspace boundary and verify activated Linux feature graphs rather than assuming all transitive X11-related libraries disappear. XWayland is not required by the application. CI uses a private headless Sway compositor with Pixman, Grim captures and a persistent test-only Wayland virtual pointer. Sway is not a product dependency. Preserve the real daemon integration gates and continue independent KDE/GNOME testing. The validated dual-backend baseline remains on development/m2a-readonly at 259b0ed; migration is on development/wayland-only. Lockfile regeneration is a temporary CI step until its reviewed artifact is committed.

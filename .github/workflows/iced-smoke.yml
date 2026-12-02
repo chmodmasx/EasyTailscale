@@ -2,9 +2,10 @@ name: Desktop GUI
 
 on:
   push:
-    branches: [main, 'development/m2a-readonly']
+    branches: [main, 'development/m2a-readonly', 'development/wayland-only']
     paths:
       - 'tests/iced-smoke/**'
+      - 'tests/wayland/**'
       - 'crates/ui/**'
       - 'crates/design-system/**'
       - 'crates/app/**'
@@ -32,11 +33,13 @@ jobs:
           persist-credentials: false
       - name: Install native dependencies
         run: |
-          sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev xvfb xauth xdotool imagemagick zbar-tools fonts-dejavu-core weston
+          sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev sway grim jq imagemagick zbar-tools fonts-dejavu-core
       - name: Install candidate toolchain
         run: rustup toolchain install 1.88.0 --profile minimal --component clippy
-      - name: Verify X11 keyboard runtime
-        run: ldconfig -p | grep 'libxkbcommon-x11.so'
+      - name: Prepare candidate lockfile
+        run: bash tests/ci/prepare-wayland-lock.sh
+      - name: Verify native Wayland feature graph
+        run: bash tests/ci/check-wayland-features.sh desktop "$RUNNER_TEMP/wayland-features.txt"
       - name: Compile actual GUI
         id: build
         run: cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
@@ -45,15 +48,9 @@ jobs:
           cargo +1.88.0 test --locked -p easy-tailscale-ui --features desktop
           cargo +1.88.0 test --locked -p easy-tailscale-app --features desktop
           cargo +1.88.0 clippy --locked -p easy-tailscale-app -p easy-tailscale-ui --features easy-tailscale-app/desktop --all-targets -- -D warnings
-      - name: Capture real X11 windows and decode QR
+      - name: Capture native Wayland surfaces and decode QR
         run: |
-          mkdir -p "$RUNNER_TEMP/iced-evidence"
-          xvfb-run -a -s '-screen 0 1280x800x24' bash tests/iced-smoke/capture.sh target/debug/easy-tailscale-app "$RUNNER_TEMP/iced-evidence"
-      - name: Capture native Wayland client on nested Weston
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/iced-evidence/wayland"
-          xvfb-run -a -s '-screen 0 1280x800x24' bash tests/iced-smoke/capture-wayland.sh target/debug/easy-tailscale-app "$RUNNER_TEMP/iced-evidence/wayland"
+          bash tests/iced-smoke/capture-wayland.sh target/debug/easy-tailscale-app "$RUNNER_TEMP/iced-evidence/wayland"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -61,6 +58,7 @@ jobs:
           name: desktop-gui-evidence
           path: |
             Cargo.lock
+            ${{ runner.temp }}/wayland-features.txt
             ${{ runner.temp }}/iced-evidence/**/*
           if-no-files-found: warn
           retention-days: 7
@@ -76,8 +74,12 @@ jobs:
           persist-credentials: false
       - name: Install native dependencies
         run: |
-          sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev
+          sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev
       - name: Install candidate toolchain
         run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Prepare candidate lockfile
+        run: bash tests/ci/prepare-wayland-lock.sh
+      - name: Verify native Wayland GPU feature graph
+        run: bash tests/ci/check-wayland-features.sh gpu "$RUNNER_TEMP/wayland-gpu-features.txt"
       - name: Compile wgpu feature
         run: cargo +1.88.0 build --locked -p easy-tailscale-app --features gpu

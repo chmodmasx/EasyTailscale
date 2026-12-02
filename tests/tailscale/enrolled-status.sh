@@ -56,6 +56,8 @@ PY
   install -m 0755 "$desktop_test" "$work/desktop-tests"
   install -m 0755 tests/tailscale/capture-normal.sh "$work/capture-normal.sh"
   install -m 0644 tests/tailscale/gui-actions.sh "$work/gui-actions.sh"
+  install -m 0644 tests/wayland/session.sh "$work/wayland-session.sh"
+  bash tests/wayland/build-pointer.sh "$work/fixture-pointer"
   # Preparation only: runner network has working package access.
   # The actual fixture below remains --network none.
   docker build --network host --progress=plain -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests
@@ -68,6 +70,8 @@ PY
     --mount "type=bind,src=$work/desktop-tests,dst=/usr/local/bin/desktop-tests,readonly"
     --mount "type=bind,src=$work/capture-normal.sh,dst=/usr/local/bin/capture-normal.sh,readonly"
     --mount "type=bind,src=$work/gui-actions.sh,dst=/usr/local/bin/gui-actions.sh,readonly"
+    --mount "type=bind,src=$work/wayland-session.sh,dst=/usr/local/bin/wayland-session.sh,readonly"
+    --mount "type=bind,src=$work/fixture-pointer,dst=/usr/local/bin/fixture-pointer,readonly"
     --mount "type=bind,src=$evidence,dst=/evidence"
   )
 fi
@@ -141,7 +145,7 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
       /usr/bin/tailscale debug localapi POST start "{\"UpdatePrefs\":{\"ControlURL\":\"http://127.0.0.1:18080\",\"WantRunning\":false,\"LoggedOut\":true,\"OperatorUser\":\"nobody\",\"Hostname\":\"fixture-a\"}}" >/tmp/configure.log 2>&1 || failure initial-config
       if [[ "$EASY_FIXTURE_MODE" == desktop-initial ]]; then
         setpriv --reuid=nobody --regid=nogroup --clear-groups -- mkdir -p /tmp/desktop-home
-        setpriv --reuid=nobody --regid=nogroup --clear-groups -- env HOME=/tmp/desktop-home xvfb-run -n 101 -e /tmp/xvfb-101.log -s "-screen 0 1280x800x24 -noreset -nolisten tcp" bash /usr/local/bin/capture-normal.sh /evidence/05-initial.png initial || failure desktop-initial
+        setpriv --reuid=nobody --regid=nogroup --clear-groups -- env HOME=/tmp/desktop-home bash /usr/local/bin/capture-normal.sh /evidence/05-initial.png initial || failure desktop-initial
       else
         setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact initial_enable_request --nocapture || failure initial-enable
       fi
@@ -266,17 +270,17 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
           run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reads_actual_devices --nocapture
           run_user /usr/local/bin/desktop-tests --ignored --exact desktop_action_denial_reconciles_running --nocapture || failure desktop-action-denied
           run_user mkdir -p /tmp/desktop-home
-          run_user env HOME=/tmp/desktop-home xvfb-run -n 102 -e /tmp/xvfb-102.log -s "-screen 0 1280x800x24 -noreset -nolisten tcp" bash /usr/local/bin/capture-normal.sh /evidence/03-denial.png denied || failure desktop-gui-denied
+          run_user env HOME=/tmp/desktop-home bash /usr/local/bin/capture-normal.sh /evidence/03-denial.png denied || failure desktop-gui-denied
           # Fixture-only permission change; production UI never sets operator.
           /usr/bin/tailscale set --operator=nobody >/tmp/desktop-operator.log 2>&1 || failure desktop-fixture-operator
           run_user /usr/local/bin/desktop-tests --ignored --exact desktop_action_roundtrip_reconciles_actual_daemon --nocapture || failure desktop-action-roundtrip
-          run_user env HOME=/tmp/desktop-home xvfb-run -n 103 -e /tmp/xvfb-103.log -s "-screen 0 1280x800x24 -noreset -nolisten tcp" bash /usr/local/bin/capture-normal.sh /evidence/04-roundtrip.png roundtrip || failure desktop-gui-roundtrip
+          run_user env HOME=/tmp/desktop-home bash /usr/local/bin/capture-normal.sh /evidence/04-roundtrip.png roundtrip || failure desktop-gui-roundtrip
           run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reads_actual_devices --nocapture || failure desktop-gui-reconnect
-          run_user env HOME=/tmp/desktop-home xvfb-run -n 104 -e /tmp/xvfb-104.log -s "-screen 0 1280x800x24 -noreset -nolisten tcp" bash /usr/local/bin/capture-normal.sh /evidence/01-running.png
+          run_user env HOME=/tmp/desktop-home bash /usr/local/bin/capture-normal.sh /evidence/01-running.png
           kill "$a"
           wait "$a" || true
           run_user /usr/local/bin/desktop-tests --ignored --exact normal_desktop_reports_daemon_unavailable --nocapture
-          run_user env HOME=/tmp/desktop-home xvfb-run -n 105 -e /tmp/xvfb-105.log -s "-screen 0 1280x800x24 -noreset -nolisten tcp" bash /usr/local/bin/capture-normal.sh /evidence/02-unavailable.png
+          run_user env HOME=/tmp/desktop-home bash /usr/local/bin/capture-normal.sh /evidence/02-unavailable.png
           if cmp -s /evidence/01-running.png /evidence/02-unavailable.png; then
             echo "Unexpected identical normal-mode screenshots" >&2
             exit 1
