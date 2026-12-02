@@ -98,7 +98,10 @@ mod tests {
         action.propose(BackendState::Running);
         assert_eq!(action.confirm(BackendState::Stopped), None);
         action.propose(BackendState::Stopped);
-        assert_eq!(action.confirm(BackendState::Stopped), Some(LocalAction::Enable));
+        assert_eq!(
+            action.confirm(BackendState::Stopped),
+            Some(LocalAction::Enable)
+        );
         assert!(action.busy());
         action.clear();
         assert!(action.busy());
@@ -111,7 +114,10 @@ mod tests {
         assert!(!action.complete(Ok(())));
         action.propose(BackendState::NeedsLogin);
         assert!(!action.complete(Ok(())));
-        assert_eq!(action.confirm(BackendState::NeedsLogin), Some(LocalAction::Enable));
+        assert_eq!(
+            action.confirm(BackendState::NeedsLogin),
+            Some(LocalAction::Enable)
+        );
         assert!(action.complete(Err(ActionError::WriteUnconfirmed)));
         assert!(!action.busy());
         assert_eq!(action.confirm(BackendState::NeedsLogin), None);
@@ -119,7 +125,12 @@ mod tests {
 
     #[test]
     fn approval_and_unknown_states_do_not_offer_writes() {
-        for state in [BackendState::NeedsMachineAuth, BackendState::Starting, BackendState::Unknown, BackendState::NoState] {
+        for state in [
+            BackendState::NeedsMachineAuth,
+            BackendState::Starting,
+            BackendState::Unknown,
+            BackendState::NoState,
+        ] {
             let mut action = ActionView::default();
             action.propose(state);
             assert!(!action.confirming());

@@ -99,7 +99,12 @@ impl Demo {
     }
 
     pub fn begin_read(&mut self) -> bool {
-        if self.preview || self.reading || self.pending.busy() || self.action.busy() || self.page != Page::Devices {
+        if self.preview
+            || self.reading
+            || self.pending.busy()
+            || self.action.busy()
+            || self.page != Page::Devices
+        {
             return false;
         }
         self.action.clear();
@@ -119,10 +124,19 @@ impl Demo {
     }
 
     pub fn local_action_state(&self) -> Option<BackendState> {
-        if self.preview || self.reading || self.pending.busy() || self.action.busy() || self.page != Page::Devices {
+        if self.preview
+            || self.reading
+            || self.pending.busy()
+            || self.action.busy()
+            || self.page != Page::Devices
+        {
             return None;
         }
-        self.report.as_ref()?.as_ref().ok().map(|report| report.state)
+        self.report
+            .as_ref()?
+            .as_ref()
+            .ok()
+            .map(|report| report.state)
     }
 
     pub fn begin_local_action(&mut self) -> Option<(LocalAction, BackendState)> {

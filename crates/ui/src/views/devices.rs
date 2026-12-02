@@ -30,7 +30,8 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             .width(Fill)
             .style(move |_| design::card(palette.card)),
             button("Refresh status").on_press_maybe(
-                (!state.reading && !state.pending.busy() && !state.action.busy()).then_some(Message::Refresh)
+                (!state.reading && !state.pending.busy() && !state.action.busy())
+                    .then_some(Message::Refresh)
             ),
             super::local_action::view(state, palette),
             pending,

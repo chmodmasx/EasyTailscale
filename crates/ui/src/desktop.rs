@@ -161,7 +161,12 @@ fn theme(state: &Demo) -> Theme {
     design::Palette::new(state.dark()).theme()
 }
 
-pub fn run(preview: bool, probe: Probe, pending: PendingProbe, action: ActionProbe) -> iced::Result {
+pub fn run(
+    preview: bool,
+    probe: Probe,
+    pending: PendingProbe,
+    action: ActionProbe,
+) -> iced::Result {
     iced::application(
         move || boot(preview, probe),
         move |state: &mut Demo, message| update(state, message, probe, pending, action),

@@ -32,20 +32,38 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
         _ => {
             let action = state.local_action_state().and_then(LocalAction::for_state);
             let control: Element<'_, Message> = match action {
-                Some(LocalAction::Enable) => button("Enable local Tailscale").on_press(Message::ProposeLocalAction).into(),
-                Some(LocalAction::Disable) => button("Disconnect local Tailscale").on_press(Message::ProposeLocalAction).into(),
+                Some(LocalAction::Enable) => button("Enable local Tailscale")
+                    .on_press(Message::ProposeLocalAction)
+                    .into(),
+                Some(LocalAction::Disable) => button("Disconnect local Tailscale")
+                    .on_press(Message::ProposeLocalAction)
+                    .into(),
                 None => space::vertical().height(0).into(),
             };
             if let ActionView::Complete(result) = &state.action {
                 let label = match result {
-                    Ok(()) => "Request accepted. The current daemon observation is shown above; refresh if the transition is still in progress.",
-                    Err(ActionError::AccessUnverified) => "Management access could not be verified. An existing Tailscale operator or administrator is required.",
-                    Err(ActionError::UnsupportedRelease) => "This development build supports connection changes only with client and daemon 1.104.7.",
-                    Err(ActionError::StateChanged) => "The local daemon state changed. No request was sent.",
-                    Err(ActionError::Query(_)) => "Unable to verify the daemon. No request was sent.",
-                    Err(ActionError::WriteUnconfirmed) => "The request outcome is unconfirmed. Review the latest daemon status before retrying.",
+                    Ok(()) => {
+                        "Request accepted. The current daemon observation is shown above; refresh if the transition is still in progress."
+                    }
+                    Err(ActionError::AccessUnverified) => {
+                        "Management access could not be verified. An existing Tailscale operator or administrator is required."
+                    }
+                    Err(ActionError::UnsupportedRelease) => {
+                        "This development build supports connection changes only with client and daemon 1.104.7."
+                    }
+                    Err(ActionError::StateChanged) => {
+                        "The local daemon state changed. No request was sent."
+                    }
+                    Err(ActionError::Query(_)) => {
+                        "Unable to verify the daemon. No request was sent."
+                    }
+                    Err(ActionError::WriteUnconfirmed) => {
+                        "The request outcome is unconfirmed. Review the latest daemon status before retrying."
+                    }
                 };
-                column![text(label).size(13).color(palette.muted), control].spacing(8).into()
+                column![text(label).size(13).color(palette.muted), control]
+                    .spacing(8)
+                    .into()
             } else {
                 control
             }

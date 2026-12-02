@@ -18,5 +18,8 @@ pub fn apply_local_action(action: LocalAction, observed: BackendState) -> Action
     });
     // Always obtain a new status, including after a failed or uncertain write.
     let observation = crate::desktop_read::read_daemon();
-    ActionReport { request, observation }
+    ActionReport {
+        request,
+        observation,
+    }
 }
