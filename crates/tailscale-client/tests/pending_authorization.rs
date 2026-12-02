@@ -23,7 +23,11 @@ fn no_pending_url_or_wrong_state_is_not_authorization() {
         r#"{"BackendState":"Running","AuthURL":"https://login.tailscale.com/a/stale"}"#,
         r#"{"BackendState":"NeedsMachineAuth","AuthURL":"https://login.tailscale.com/a/stale"}"#,
     ] {
-        assert!(decode_pending_authorization(data.as_bytes()).unwrap().is_none());
+        assert!(
+            decode_pending_authorization(data.as_bytes())
+                .unwrap()
+                .is_none()
+        );
     }
 }
 

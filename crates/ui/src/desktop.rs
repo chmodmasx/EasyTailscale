@@ -1,13 +1,13 @@
 //! Iced lifecycle and bounded worker dispatch; no CLI dependency.
-use crate::{PendingReport, StatusReport};
 use crate::pending::DISPLAY_TIME;
-use std::sync::mpsc;
-use std::time::Instant;
+use crate::{PendingReport, StatusReport};
 use crate::{model, views};
 use easy_tailscale_core::BackendError;
 use easy_tailscale_design_system as design;
 use iced::{Element, Subscription, Task, Theme};
 use model::{Demo, Message};
+use std::sync::mpsc;
+use std::time::Instant;
 
 type Probe = fn() -> StatusReport;
 type PendingProbe = fn() -> PendingReport;
@@ -49,27 +49,40 @@ fn pending_task(state: &mut Demo, probe: PendingProbe) -> Task<Message> {
             let report = probe();
             let has_qr = matches!(&report, Ok(Some(_)));
             let deadline = Instant::now() + DISPLAY_TIME;
-            if result_tx.send((report, deadline)).is_ok() && has_qr
-                && matches!(cancel_rx.recv_timeout(deadline.saturating_duration_since(Instant::now())), Err(mpsc::RecvTimeoutError::Timeout))
+            if result_tx.send((report, deadline)).is_ok()
+                && has_qr
+                && matches!(
+                    cancel_rx.recv_timeout(deadline.saturating_duration_since(Instant::now())),
+                    Err(mpsc::RecvTimeoutError::Timeout)
+                )
             {
                 let _ = timer_tx.send(());
             }
         })
         .is_err()
     {
-        return Task::done(Message::PendingRead(id, Err(BackendError::Unavailable), Instant::now()));
+        return Task::done(Message::PendingRead(
+            id,
+            Err(BackendError::Unavailable),
+            Instant::now(),
+        ));
     }
     Task::batch([
         Task::perform(
             async move {
-                result_rx.await.unwrap_or((Err(BackendError::Unavailable), Instant::now()))
+                result_rx
+                    .await
+                    .unwrap_or((Err(BackendError::Unavailable), Instant::now()))
             },
             move |(report, deadline)| Message::PendingRead(id, report, deadline),
         ),
-        Task::perform(
-            async move { timer_rx.await.is_ok() },
-            move |expired| if expired { Message::PendingExpired(id) } else { Message::PendingTimerEnded },
-        ),
+        Task::perform(async move { timer_rx.await.is_ok() }, move |expired| {
+            if expired {
+                Message::PendingExpired(id)
+            } else {
+                Message::PendingTimerEnded
+            }
+        }),
     ])
 }
 
@@ -82,7 +95,12 @@ fn boot(preview: bool, probe: Probe) -> (Demo, Task<Message>) {
     (state, task)
 }
 
-fn update(state: &mut Demo, message: Message, probe: Probe, pending: PendingProbe) -> Task<Message> {
+fn update(
+    state: &mut Demo,
+    message: Message,
+    probe: Probe,
+    pending: PendingProbe,
+) -> Task<Message> {
     if matches!(message, Message::Refresh) {
         return read_task(state, probe);
     }

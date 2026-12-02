@@ -26,10 +26,16 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
         } else {
             let label = match &state.pending.display {
                 Display::Reading => "Checking for a pending authorization…",
-                Display::NoneAvailable => "No pending authorization was reported. This app cannot start a new sign-in yet.",
-                Display::Failed(easy_tailscale_core::BackendError::Unsupported) => "The authorization provider is not supported.",
+                Display::NoneAvailable => {
+                    "No pending authorization was reported. This app cannot start a new sign-in yet."
+                }
+                Display::Failed(easy_tailscale_core::BackendError::Unsupported) => {
+                    "The authorization provider is not supported."
+                }
                 Display::Failed(_) => "Could not read the pending authorization.",
-                Display::Expired | Display::Visible(..) => "Code hidden. Return to devices and check again.",
+                Display::Expired | Display::Visible(..) => {
+                    "Code hidden. Return to devices and check again."
+                }
                 Display::Idle => "No authorization code displayed.",
             };
             text(label).size(15).into()

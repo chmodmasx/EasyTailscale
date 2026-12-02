@@ -7,6 +7,13 @@ use iced::{Alignment, Element, Fill};
 
 pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
     if !state.preview {
+        let pending: Element<'_, Message> = if state.can_request_pending() {
+            button("Check pending sign-in")
+                .on_press(Message::RequestPending)
+                .into()
+        } else {
+            space::vertical().height(0).into()
+        };
         return column![
             text("My devices").size(28),
             text("Manage your private network")
@@ -22,12 +29,10 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             .padding(20)
             .width(Fill)
             .style(move |_| design::card(palette.card)),
-            button("Refresh status").on_press_maybe((!state.reading && !state.pending.busy()).then_some(Message::Refresh)),
-            if state.can_request_pending() {
-                button("Check pending sign-in").on_press(Message::RequestPending).into()
-            } else {
-                space::vertical().height(0).into()
-            },
+            button("Refresh status").on_press_maybe(
+                (!state.reading && !state.pending.busy()).then_some(Message::Refresh)
+            ),
+            pending,
             observed_inventory(state, palette),
         ]
         .spacing(16)

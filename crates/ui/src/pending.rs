@@ -90,10 +90,12 @@ impl PendingView {
             return;
         }
         self.display = match report {
-            Ok(Some(payload)) if Instant::now() < deadline => match qr_code::Data::new(&payload.0) {
-                Ok(data) => Display::Visible(data, deadline),
-                Err(_) => Display::Failed(BackendError::MalformedResponse),
-            },
+            Ok(Some(payload)) if Instant::now() < deadline => {
+                match qr_code::Data::new(&payload.0) {
+                    Ok(data) => Display::Visible(data, deadline),
+                    Err(_) => Display::Failed(BackendError::MalformedResponse),
+                }
+            }
             Ok(Some(_)) => Display::Expired,
             Ok(None) => Display::NoneAvailable,
             Err(error) => Display::Failed(error),

@@ -1,9 +1,9 @@
 //! Presentation state. Normal mode accepts only a redacted daemon report.
-use crate::{PendingReport, StatusReport};
 use crate::pending::PendingView;
+use crate::{PendingReport, StatusReport};
 use easy_tailscale_core::BackendState;
-use std::time::Instant;
 use iced::{theme::Mode, widget::qr_code};
+use std::time::Instant;
 
 pub const SAMPLE: &str = "https://example.invalid/easy-tailscale-smoke";
 
@@ -102,6 +102,7 @@ impl Demo {
 
     pub fn can_request_pending(&self) -> bool {
         !self.preview
+            && self.page == Page::Devices
             && !self.reading
             && !self.pending.busy()
             && matches!(&self.report, Some(Ok(report)) if report.state == BackendState::NeedsLogin)
