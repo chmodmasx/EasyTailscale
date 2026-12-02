@@ -36,8 +36,6 @@ jobs:
           sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev sway grim jq imagemagick zbar-tools fonts-dejavu-core
       - name: Install candidate toolchain
         run: rustup toolchain install 1.88.0 --profile minimal --component clippy
-      - name: Prepare candidate lockfile
-        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Verify native Wayland feature graph
         run: bash tests/ci/check-wayland-features.sh desktop "$RUNNER_TEMP/wayland-features.txt"
       - name: Compile actual GUI
@@ -77,8 +75,6 @@ jobs:
           sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev
       - name: Install candidate toolchain
         run: rustup toolchain install 1.88.0 --profile minimal
-      - name: Prepare candidate lockfile
-        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Verify native Wayland GPU feature graph
         run: bash tests/ci/check-wayland-features.sh gpu "$RUNNER_TEMP/wayland-gpu-features.txt"
       - name: Compile wgpu feature

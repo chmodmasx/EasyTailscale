@@ -20,8 +20,6 @@ jobs:
           persist-credentials: false
       - name: Install pinned baseline toolchain
         run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
-      - name: Prepare candidate lockfile
-        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Verify core graph has no registry dependencies
         run: |
           cargo +1.88.0 tree --workspace --no-default-features --locked --edges normal,build,dev --prefix none --format '{p}' | tee "$RUNNER_TEMP/core-tree.txt"

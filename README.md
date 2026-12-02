@@ -2,7 +2,7 @@
 
 An independent, unofficial Linux desktop client for Tailscale, focused on making private networking as simple as pairing Bluetooth devices.
 
-**Status:** pre-alpha; local daemon integration and multi-peer persistence validated on the previous candidate. Wayland-only migration is in progress; no production release.
+**Status:** pre-alpha; local daemon integration and multi-peer persistence validated on the previous candidate. Wayland-only migration passed all initial CI gates; no production release.
 
 ## Product principles
 
@@ -41,7 +41,7 @@ cargo run --locked -p easy-tailscale-app --features desktop -- --preview
 cargo build --locked -p easy-tailscale-app --features gpu
 ```
 
-Core CI checks that the activated graph contains only workspace crates. The root lockfile includes the optional graphical graph, so registry metadata may be required for Cargo resolution even in a core build. Rust 1.88.0 is the currently tested baseline. The historical GUI baseline passed X11 and nested Wayland. The new target is native Wayland only, with a headless compositor and no X server in CI; certification is pending. KDE and GNOME native runtime checks remain separate.
+Core CI checks that the activated graph contains only workspace crates. The root lockfile includes the optional graphical graph, so registry metadata may be required for Cargo resolution even in a core build. Rust 1.88.0 is the currently tested baseline. The historical GUI baseline passed X11 and nested Wayland. The current target is native Wayland only, validated with a headless compositor, real isolated daemon operations and no X server in CI. KDE and GNOME native runtime checks remain separate.
 
 ## Naming and licensing
 

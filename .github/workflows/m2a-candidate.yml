@@ -18,8 +18,6 @@ jobs:
           persist-credentials: false
       - name: Install Rust
         run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
-      - name: Prepare candidate lockfile
-        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Run core regression
         run: cargo +1.88.0 test --locked --workspace --no-default-features
       - name: Check adapter
@@ -49,8 +47,6 @@ jobs:
       - name: Install Rust
         run: |
           rustup toolchain install 1.88.0 --profile minimal
-      - name: Prepare candidate lockfile
-        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Read actual unregistered daemon without network access
         run: bash tests/tailscale/read-status.sh
       - name: Decode actual isolated status
@@ -66,7 +62,5 @@ jobs:
           persist-credentials: false
       - name: Install Rust
         run: rustup toolchain install 1.88.0 --profile minimal
-      - name: Prepare candidate lockfile
-        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Verify real installed-path adapter as unprivileged user
         run: bash tests/tailscale/installed-status.sh

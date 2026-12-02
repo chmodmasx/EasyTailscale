@@ -43,8 +43,6 @@ jobs:
           GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
       - name: Install pinned Rust
         run: rustup toolchain install 1.88.0 --profile minimal
-      - name: Prepare candidate lockfile
-        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Check harness shell syntax
         run: |
           bash -n tests/tailscale/enrolled-status.sh
@@ -87,8 +85,6 @@ jobs:
           sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev
       - name: Install pinned Rust
         run: rustup toolchain install 1.88.0 --profile minimal
-      - name: Prepare candidate lockfile
-        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Check harness shell syntax
         run: |
           bash -n tests/tailscale/enrolled-status.sh
@@ -133,8 +129,6 @@ jobs:
           GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
       - name: Install pinned Rust
         run: rustup toolchain install 1.88.0 --profile minimal
-      - name: Prepare candidate lockfile
-        run: bash tests/ci/prepare-wayland-lock.sh
       - name: Check harness shell syntax
         run: |
           bash -n tests/tailscale/enrolled-status.sh
