@@ -5,6 +5,7 @@ set -euo pipefail
 umask 077
 control="$(realpath "$1")"
 desktop_mode="${2:-}"
+case "$desktop_mode" in ""|desktop|persistence|pending) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -76,6 +77,7 @@ sudo chown root:root "$work/tailscale" "$work/tailscaled"
 timeout 210s docker run --rm --network none --cap-drop ALL \
   --cap-add SETUID --cap-add SETGID --cap-add CHOWN --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges \
+  -e "EASY_FIXTURE_MODE=$desktop_mode" \
   --mount "type=bind,src=$work/tailscale,dst=/usr/bin/tailscale,readonly" \
   --mount "type=bind,src=$work/tailscaled,dst=/usr/bin/tailscaled,readonly" \
   --mount "type=bind,src=$work/testcontrol,dst=/usr/local/bin/testcontrol,readonly" \
@@ -90,11 +92,19 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
     export TS_PANIC_IF_HIT_MAIN_CONTROL=1
     export TS_DISABLE_PORTMAPPER=1
     export TS_NETCHECK_GENERATE_204_URL=http://127.0.0.1:18080/generate_204
+    if [[ "$EASY_FIXTURE_MODE" == pending ]]; then
+      export EASY_FIXTURE_REQUIRE_AUTH=1
+    fi
     /usr/local/bin/testcontrol >/tmp/control.log 2>&1 &
     control=$!
     mkdir -p /var/run/tailscale /tmp/node-a /tmp/node-b
-    /usr/bin/tailscaled --tun=userspace-networking --port=0 --statedir=/tmp/node-a --state=mem: >/tmp/a.log 2>&1 &
-    a=$!
+    state_a=mem:
+    if [[ "$EASY_FIXTURE_MODE" == persistence ]]; then state_a=/tmp/node-a/tailscaled.state; fi
+    start_a() {
+      /usr/bin/tailscaled --tun=userspace-networking --port=0 --statedir=/tmp/node-a --state="$state_a" >/tmp/a.log 2>&1 &
+      a=$!
+    }
+    start_a
     /usr/bin/tailscaled --tun=userspace-networking --port=0 --statedir=/tmp/node-b --state=mem: --socket=/tmp/b.sock >/tmp/b.log 2>&1 &
     b=$!
     trap "kill $a $b $control 2>/dev/null || true; wait $a $b $control 2>/dev/null || true" EXIT
@@ -123,6 +133,24 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
       done
       exit 1
     }
+    if [[ "$EASY_FIXTURE_MODE" == pending ]]; then
+      # Official CLI initiates a login on a disposable daemon only.
+      # A local test provider is intentionally rejected by the product.
+      /usr/bin/tailscale up --login-server=http://127.0.0.1:18080 --hostname=fixture-a --accept-dns=false --accept-routes=false --timeout=25s --json >/tmp/pending.log 2>&1 &
+      login=$!
+      trap "kill $login $a $b $control 2>/dev/null || true; wait $login $a $b $control 2>/dev/null || true" EXIT
+      for i in $(seq 1 60); do
+        if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact pending_custom_provider_rejected --nocapture >/tmp/result.log 2>&1; then
+          cat /tmp/result.log
+          kill "$login" 2>/dev/null || true
+          wait "$login" || true
+          echo "Actual pending local-provider authorization rejected without mutation"
+          exit 0
+        fi
+        sleep 0.2
+      done
+      failure pending-authorization
+    fi
     /usr/bin/tailscale up --login-server=http://127.0.0.1:18080 --hostname=fixture-a --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-a.log 2>&1 || failure enrollment-a
     echo "Fixture node A enrolled"
     /usr/bin/tailscale --socket=/tmp/b.sock up --login-server=http://127.0.0.1:18080 --hostname=fixture-b --accept-dns=false --accept-routes=false --timeout=25s >/tmp/up-b.log 2>&1 || failure enrollment-b
@@ -131,6 +159,32 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
     for i in $(seq 1 50); do
       if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact enrolled_inventory --nocapture >/tmp/result.log 2>&1; then
         cat /tmp/result.log
+        if [[ "$EASY_FIXTURE_MODE" == persistence ]]; then
+          # Private state is never mounted out of this disposable container.
+          # Compare synthetic stable node identity, not keys or full JSON.
+          # The testcontrol stable IDs are synthetic. Extract only the self ID
+          # from the minimal status object, whose Self is the only node.
+          read_id() {
+            /usr/bin/tailscale status --json --peers=false 2>/dev/null |
+              grep -m1 -oE "\"ID\":[[:space:]]*\"TESTCTRL[0-9a-f]+\"" 
+          }
+          before="$(read_id)"
+          test -n "$before"
+          test -s "$state_a"
+          kill "$a"
+          wait "$a" || true
+          start_a
+          for i in $(seq 1 80); do
+            if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact enrolled_inventory --nocapture >/tmp/restart.log 2>&1; then
+              after="$(read_id)"
+              test "$after" = "$before"
+              echo "Persistent daemon restart: same synthetic node, Running, peer present, no new up command"
+              exit 0
+            fi
+            sleep 0.25
+          done
+          failure persistent-restart
+        fi
         if [[ -f /usr/local/bin/desktop-tests ]]; then
           run_user() {
             setpriv --reuid=nobody --regid=nogroup --clear-groups -- "$@"

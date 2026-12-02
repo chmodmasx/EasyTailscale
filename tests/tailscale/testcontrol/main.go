@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 
 	"tailscale.com/derp/derpserver"
 	"tailscale.com/net/stunserver"
@@ -59,6 +60,7 @@ func main() {
 				},
 			},
 		},
+		RequireAuth: os.Getenv("EASY_FIXTURE_REQUIRE_AUTH") == "1",
 		AllNodesSameUser: true,
 		AllOnline: true,
 		Logf: discard,

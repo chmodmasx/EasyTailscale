@@ -107,7 +107,13 @@ fn update(
     if matches!(message, Message::RequestPending) {
         return pending_task(state, pending);
     }
+    let leaving_authorization = !state.preview
+        && state.page == model::Page::Enrollment
+        && matches!(message, Message::Navigate(model::Page::Devices));
     state.update(message);
+    if leaving_authorization {
+        return read_task(state, probe);
+    }
     Task::none()
 }
 

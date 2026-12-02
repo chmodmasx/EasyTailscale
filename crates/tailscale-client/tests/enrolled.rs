@@ -1,6 +1,6 @@
 #![cfg(all(feature = "cli", target_os = "linux"))]
 
-use easy_tailscale_core::{BackendState, Capability};
+use easy_tailscale_core::{BackendError, BackendState, Capability, StatusSource};
 use easy_tailscale_tailscale_client::CliStatus;
 
 /// Two real official daemons under a test-only local coordination fixture.
@@ -50,4 +50,16 @@ fn enrolled_inventory() {
         "FIXTURE_CHECK: duplicate-identity"
     );
     println!("Two real daemons: scoped inventory verified");
+}
+
+#[test]
+#[ignore = "requires isolated pending interactive fixture"]
+fn pending_custom_provider_rejected() {
+    let status = CliStatus.status().expect("pending daemon status");
+    assert_eq!(status.state, BackendState::NeedsLogin);
+    assert!(matches!(
+        CliStatus.pending_authorization(),
+        Err(BackendError::Unsupported)
+    ));
+    println!("Pending authorization on real daemon: unsupported provider rejected");
 }
