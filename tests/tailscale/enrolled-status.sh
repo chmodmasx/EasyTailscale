@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 control="$(realpath "$1")"
 desktop_mode="${2:-}"
-case "$desktop_mode" in ""|desktop|persistence|pending) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|persistence|pending|connection|initial) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -92,7 +92,7 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
     export TS_PANIC_IF_HIT_MAIN_CONTROL=1
     export TS_DISABLE_PORTMAPPER=1
     export TS_NETCHECK_GENERATE_204_URL=http://127.0.0.1:18080/generate_204
-    if [[ "$EASY_FIXTURE_MODE" == pending ]]; then
+    if [[ "$EASY_FIXTURE_MODE" == pending || "$EASY_FIXTURE_MODE" == initial ]]; then
       export EASY_FIXTURE_REQUIRE_AUTH=1
     fi
     /usr/local/bin/testcontrol >/tmp/control.log 2>&1 &
@@ -133,6 +133,13 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
       done
       exit 1
     }
+    if [[ "$EASY_FIXTURE_MODE" == initial ]]; then
+      # Configure the disposable daemon for the local test provider only.
+      # This is fixture setup, not a production operation.
+      /usr/bin/tailscale debug localapi POST start "{\"UpdatePrefs\":{\"ControlURL\":\"http://127.0.0.1:18080\",\"WantRunning\":false,\"LoggedOut\":true,\"OperatorUser\":\"nobody\",\"Hostname\":\"fixture-a\"}}" >/tmp/configure.log 2>&1 || failure initial-config
+      setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact initial_enable_request --nocapture || failure initial-enable
+      exit 0
+    fi
     if [[ "$EASY_FIXTURE_MODE" == pending ]]; then
       # Official CLI initiates a login on a disposable daemon only.
       # A local test provider is intentionally rejected by the product.
@@ -159,6 +166,13 @@ timeout 210s docker run --rm --network none --cap-drop ALL \
     for i in $(seq 1 50); do
       if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact enrolled_inventory --nocapture >/tmp/result.log 2>&1; then
         cat /tmp/result.log
+        if [[ "$EASY_FIXTURE_MODE" == connection ]]; then
+          setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact local_intent_denied --nocapture || failure operator-denied
+          # Grant only inside disposable test environment, never from app.
+          /usr/bin/tailscale set --operator=nobody >/tmp/operator.log 2>&1 || failure fixture-operator
+          setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact local_intent_roundtrip --nocapture || failure connection-roundtrip
+          exit 0
+        fi
         if [[ "$EASY_FIXTURE_MODE" == persistence ]]; then
           # Private state is never mounted out of this disposable container.
           # Compare synthetic stable node identity, not keys or full JSON.

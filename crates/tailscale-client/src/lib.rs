@@ -1,4 +1,4 @@
-//! Local read-only adapter; no mutation or privileged operations.
+//! Local daemon adapter. Explicit local intent is separate from profile control.
 
 #[cfg(all(feature = "cli", target_os = "linux"))]
 mod command;
@@ -35,3 +35,8 @@ mod process;
 mod pending_authorization;
 #[cfg(all(feature = "cli", target_os = "linux"))]
 pub use pending_authorization::decode_pending_authorization;
+
+#[cfg(all(feature = "cli", target_os = "linux"))]
+mod local_intent;
+#[cfg(all(feature = "cli", target_os = "linux"))]
+pub use local_intent::{LocalIntent, LocalIntentError, request_local_intent};

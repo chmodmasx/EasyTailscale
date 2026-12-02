@@ -1,7 +1,7 @@
 #![cfg(all(feature = "cli", target_os = "linux"))]
 
 use easy_tailscale_core::{BackendError, BackendState, Capability, StatusSource};
-use easy_tailscale_tailscale_client::CliStatus;
+use easy_tailscale_tailscale_client::{CliStatus, LocalIntent, LocalIntentError, request_local_intent};
 
 /// Two real official daemons under a test-only local coordination fixture.
 #[test]
@@ -62,4 +62,56 @@ fn pending_custom_provider_rejected() {
         Err(BackendError::Unsupported)
     ));
     println!("Pending authorization on real daemon: unsupported provider rejected");
+}
+
+fn wait_for(expected: BackendState) {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(15) {
+        if CliStatus.status().is_ok_and(|status| status.state == expected) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    panic!("FIXTURE_CHECK: state-transition-timeout");
+}
+
+#[test]
+#[ignore = "requires isolated enrolled fixture without operator"]
+fn local_intent_denied() {
+    assert_eq!(
+        request_local_intent(LocalIntent::Disable, BackendState::Running),
+        Err(LocalIntentError::AccessUnverified)
+    );
+    wait_for(BackendState::Running);
+    println!("Local intent without operator: rejected, daemon remains Running");
+}
+
+#[test]
+#[ignore = "requires isolated enrolled fixture with explicit operator"]
+fn local_intent_roundtrip() {
+    let before = CliStatus.inventory().unwrap().unwrap();
+    request_local_intent(LocalIntent::Disable, BackendState::Running).expect("disable request");
+    wait_for(BackendState::Stopped);
+    assert!(CliStatus.inventory().unwrap().is_none());
+    request_local_intent(LocalIntent::Enable, BackendState::Stopped).expect("enable request");
+    wait_for(BackendState::Running);
+    let after = CliStatus.inventory().unwrap().unwrap();
+    assert!(before.local.id == after.local.id && before.tailnet_id == after.tailnet_id);
+    assert_eq!(after.peers.len(), 1);
+    println!("Local intent: disconnected and reconnected without reenrollment");
+}
+
+#[test]
+#[ignore = "requires isolated initial configured daemon with explicit operator"]
+fn initial_enable_request() {
+    request_local_intent(LocalIntent::Enable, BackendState::NeedsLogin).expect("enable request");
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(15) {
+        if matches!(CliStatus.pending_authorization(), Err(BackendError::Unsupported)) {
+            println!("Initial enable: actual pending challenge from isolated provider");
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    panic!("FIXTURE_CHECK: initial-enable-no-challenge");
 }

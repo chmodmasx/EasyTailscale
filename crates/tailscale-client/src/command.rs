@@ -14,6 +14,15 @@ pub(crate) fn read_cli(
     timeout: Duration,
     limit: usize,
 ) -> Result<Vec<u8>, BackendError> {
+    invoke_cli(args, timeout, limit)
+}
+
+/// Internal fixed-call transport. Callers own their narrow method contract.
+pub(crate) fn invoke_cli(
+    args: &[&str],
+    timeout: Duration,
+    limit: usize,
+) -> Result<Vec<u8>, BackendError> {
     let path = Path::new("/usr/bin/tailscale");
     let metadata = path.metadata().map_err(|error| match error.kind() {
         io::ErrorKind::NotFound => BackendError::Missing,
