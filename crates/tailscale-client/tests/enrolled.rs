@@ -123,3 +123,12 @@ fn initial_enable_request() {
     }
     panic!("FIXTURE_CHECK: initial-enable-no-challenge");
 }
+
+#[test]
+#[ignore = "requires isolated initial configured daemon before sign-in"]
+fn initial_no_pending_challenge() {
+    let status = CliStatus.status().expect("initial daemon status");
+    assert_eq!(status.state, BackendState::NeedsLogin);
+    assert!(matches!(CliStatus.pending_authorization(), Ok(None)));
+    println!("Initial fixture: no pending challenge before consent");
+}

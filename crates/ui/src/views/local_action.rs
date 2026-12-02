@@ -15,12 +15,11 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
             };
             container(column![
                 text(title).size(17),
-                if *action == LocalAction::SignIn {
-                    text("This requests sign-in and displays an existing official Tailscale QR if available.").size(14)
+                text(if *action == LocalAction::SignIn {
+                    "This requests sign-in for the local daemon's active profile and displays an official Tailscale QR if available. Do not switch profiles in another app during this operation."
                 } else {
-                    text("").size(1)
-                },
-                text("This acts on the local daemon's active profile at execution time, not on a named device or account. Do not switch profiles in another app during this operation.").size(14).color(palette.muted),
+                    "This acts on the local daemon's active profile at execution time, not on a named device or account. Do not switch profiles in another app during this operation."
+                }).size(14).color(palette.muted),
                 row![
                     button("Cancel").on_press(Message::CancelLocalAction),
                     button("Confirm").on_press(Message::ConfirmLocalAction),

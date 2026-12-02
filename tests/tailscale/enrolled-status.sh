@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 control="$(realpath "$1")"
 desktop_mode="${2:-}"
-case "$desktop_mode" in ""|desktop|persistence|pending|connection|initial) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -36,7 +36,7 @@ install -m 0755 "$test_bin" "$work/adapter-tests"
 install -m 0755 "$control" "$work/testcontrol"
 docker pull "$upstream"
 docker pull "$runtime"
-if [[ "$desktop_mode" == desktop ]]; then
+if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial ]]; then
   cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
   cargo +1.88.0 test --locked -p easy-tailscale-app --features desktop --test live_desktop --no-run --message-format=json > "$work/desktop-build.json"
   desktop_test="$(python3 - "$work/desktop-build.json" <<'PY'
@@ -94,7 +94,7 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
     export TS_PANIC_IF_HIT_MAIN_CONTROL=1
     export TS_DISABLE_PORTMAPPER=1
     export TS_NETCHECK_GENERATE_204_URL=http://127.0.0.1:18080/generate_204
-    if [[ "$EASY_FIXTURE_MODE" == pending || "$EASY_FIXTURE_MODE" == initial ]]; then
+    if [[ "$EASY_FIXTURE_MODE" == pending || "$EASY_FIXTURE_MODE" == initial || "$EASY_FIXTURE_MODE" == desktop-initial ]]; then
       export EASY_FIXTURE_REQUIRE_AUTH=1
     fi
     /usr/local/bin/testcontrol >/tmp/control.log 2>&1 &
@@ -135,11 +135,16 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
       done
       exit 1
     }
-    if [[ "$EASY_FIXTURE_MODE" == initial ]]; then
+    if [[ "$EASY_FIXTURE_MODE" == initial || "$EASY_FIXTURE_MODE" == desktop-initial ]]; then
       # Configure the disposable daemon for the local test provider only.
       # This is fixture setup, not a production operation.
       /usr/bin/tailscale debug localapi POST start "{\"UpdatePrefs\":{\"ControlURL\":\"http://127.0.0.1:18080\",\"WantRunning\":false,\"LoggedOut\":true,\"OperatorUser\":\"nobody\",\"Hostname\":\"fixture-a\"}}" >/tmp/configure.log 2>&1 || failure initial-config
-      setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact initial_enable_request --nocapture || failure initial-enable
+      if [[ "$EASY_FIXTURE_MODE" == desktop-initial ]]; then
+        setpriv --reuid=nobody --regid=nogroup --clear-groups -- mkdir -p /tmp/desktop-home
+        setpriv --reuid=nobody --regid=nogroup --clear-groups -- env HOME=/tmp/desktop-home xvfb-run -a -s "-screen 0 1280x800x24" bash /usr/local/bin/capture-normal.sh /evidence/05-initial.png initial || failure desktop-initial
+      else
+        setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact initial_enable_request --nocapture || failure initial-enable
+      fi
       exit 0
     fi
     if [[ "$EASY_FIXTURE_MODE" == pending ]]; then

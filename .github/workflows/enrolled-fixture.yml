@@ -83,6 +83,8 @@ jobs:
           bash -n tests/tailscale/gui-actions.sh
       - name: Run two official daemons in a network-isolated container
         run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop
+      - name: Exercise initial sign-in in a fresh isolated fixture
+        run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop-initial
       - name: Upload normal-mode desktop evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

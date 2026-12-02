@@ -10,7 +10,7 @@ export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY EASYTAILSCALE_SMOKE_THEME EASYTAILSCALE_SMOKE_PAGE
 output="$1"
 action_mode="${2:-}"
-case "$action_mode" in ""|denied|roundtrip) ;; *) exit 2 ;; esac
+case "$action_mode" in ""|denied|roundtrip|initial) ;; *) exit 2 ;; esac
 pid=""
 cleanup() {
   if [[ -n "$pid" ]]; then

@@ -83,6 +83,80 @@ open_confirmation() {
 # Select the explicit Light theme in the fixed sidebar, then move the pointer
 # away from the buttons so hover styling does not affect their detection.
 mouse_click 60 466
+if [[ "$action_mode" == initial ]]; then
+  await_daemon NeedsLogin
+  /usr/local/bin/adapter-tests --ignored --exact initial_no_pending_challenge --nocapture || gui_fail initial-already-pending
+  wait_buttons 3
+  click_button 1
+  # Initial idle and confirmation both have three buttons. Wait for the
+  # actual confirmation row, not just the component count.
+  confirmation=false
+  for _ in $(seq 1 20); do
+    wait_buttons 3
+    read -r ax ay aw <<< "${buttons[1]}"
+    read -r bx by bw <<< "${buttons[2]}"
+    if [[ "$ax" -lt "$bx" && "$ay" -eq "$by" ]]; then
+      confirmation=true
+      break
+    fi
+    sleep 0.25
+  done
+  [[ "$confirmation" == true ]] || gui_fail initial-confirmation-row
+  capture_frame "${output%.png}-confirm.png"
+  click_button 1
+  wait_buttons 3
+  /usr/local/bin/adapter-tests --ignored --exact initial_no_pending_challenge --nocapture || gui_fail initial-cancel-mutated
+  capture_frame "${output%.png}-cancel.png"
+  # Wait for the vertical idle layout after cancel, then propose again.
+  idle=false
+  for _ in $(seq 1 20); do
+    wait_buttons 3
+    read -r ax ay aw <<< "${buttons[1]}"
+    read -r bx by bw <<< "${buttons[2]}"
+    if [[ "$ay" -lt "$by" ]]; then
+      idle=true
+      break
+    fi
+    sleep 0.25
+  done
+  [[ "$idle" == true ]] || gui_fail initial-cancel-layout
+  click_button 1
+  confirmation=false
+  for _ in $(seq 1 20); do
+    wait_buttons 3
+    read -r ax ay aw <<< "${buttons[1]}"
+    read -r bx by bw <<< "${buttons[2]}"
+    if [[ "$ax" -lt "$bx" && "$ay" -eq "$by" ]]; then
+      confirmation=true
+      break
+    fi
+    sleep 0.25
+  done
+  [[ "$confirmation" == true ]] || gui_fail initial-confirmation-row
+  click_button 2
+  # Only the GUI initiates this authorization. The independent adapter
+  # verifies an actual challenge, rejecting the local provider.
+  challenge=false
+  for _ in $(seq 1 60); do
+    if /usr/local/bin/adapter-tests --ignored --exact pending_custom_provider_rejected --nocapture >/tmp/gui-pending-result.log 2>&1; then
+      challenge=true
+      break
+    fi
+    sleep 0.25
+  done
+  [[ "$challenge" == true ]] || gui_fail initial-no-challenge
+  wait_buttons 1
+  # Allow the bounded lookup to finish; no provider payload is captured.
+  sleep 2
+  wait_buttons 1
+  capture_frame "${output%.png}-provider-rejected.png"
+  click_button 0
+  wait_buttons 3
+  await_daemon NeedsLogin
+  capture_frame "${output%.png}-returned.png"
+  echo "GUI initial sign-in: cancel preserved state, consent generated actual unsupported-provider challenge, returned to devices"
+  return 0
+fi
 await_daemon Running
 wait_buttons 2
 read -r initial_x initial_y initial_width <<< "${buttons[1]}"

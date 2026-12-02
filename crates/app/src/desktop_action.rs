@@ -9,7 +9,17 @@ pub fn apply_local_action(action: LocalAction, observed: BackendState) -> Action
         LocalAction::SignIn | LocalAction::Enable => LocalIntent::Enable,
         LocalAction::Disable => LocalIntent::Disable,
     };
-    let request = request_local_intent(intent, observed).map_err(|error| match error {
+    let request = if matches!(
+        (action, observed),
+        (LocalAction::SignIn, BackendState::NeedsLogin)
+            | (LocalAction::Enable, BackendState::Stopped)
+            | (LocalAction::Disable, BackendState::Running)
+    ) {
+        request_local_intent(intent, observed)
+    } else {
+        Err(LocalIntentError::StateChanged)
+    }
+    .map_err(|error| match error {
         LocalIntentError::UnsupportedRelease => ActionError::UnsupportedRelease,
         LocalIntentError::AccessUnverified => ActionError::AccessUnverified,
         LocalIntentError::StateChanged => ActionError::StateChanged,
