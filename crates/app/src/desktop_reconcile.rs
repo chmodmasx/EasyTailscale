@@ -13,8 +13,14 @@ fn transitional(action: LocalAction, report: &StatusReport) -> bool {
     matches!(
         (action, report.as_ref().map(|status| status.state)),
         (LocalAction::SignIn, Ok(BackendState::Starting))
-            | (LocalAction::Enable, Ok(BackendState::Stopped | BackendState::Starting))
-            | (LocalAction::Disable, Ok(BackendState::Running | BackendState::Starting))
+            | (
+                LocalAction::Enable,
+                Ok(BackendState::Stopped | BackendState::Starting)
+            )
+            | (
+                LocalAction::Disable,
+                Ok(BackendState::Running | BackendState::Starting)
+            )
     )
 }
 
@@ -40,13 +46,18 @@ pub(crate) fn reconcile(
 
 pub(crate) fn observe_after(action: LocalAction, acknowledged: bool) -> StatusReport {
     let deadline = Instant::now() + WINDOW;
-    reconcile(action, acknowledged, crate::desktop_read::read_daemon, |delay| {
-        if Instant::now() + delay >= deadline {
-            return false;
-        }
-        std::thread::sleep(delay);
-        Instant::now() < deadline
-    })
+    reconcile(
+        action,
+        acknowledged,
+        crate::desktop_read::read_daemon,
+        |delay| {
+            if Instant::now() + delay >= deadline {
+                return false;
+            }
+            std::thread::sleep(delay);
+            Instant::now() < deadline
+        },
+    )
 }
 
 #[cfg(test)]
@@ -89,10 +100,8 @@ mod tests {
 
     #[test]
     fn disconnect_follows_running_to_stopped() {
-        let mut reads = VecDeque::from([
-            status(BackendState::Running),
-            status(BackendState::Stopped),
-        ]);
+        let mut reads =
+            VecDeque::from([status(BackendState::Running), status(BackendState::Stopped)]);
         let latest = reconcile(
             LocalAction::Disable,
             true,

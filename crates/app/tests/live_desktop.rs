@@ -57,5 +57,7 @@ fn desktop_action_roundtrip_reconciles_actual_daemon() {
     assert_eq!(devices.local.name, "fixture-a");
     assert_eq!(devices.peers.len(), 1);
     assert_eq!(devices.peers[0].name, "fixture-b");
-    println!("Desktop action roundtrip: returned observations reconcile actual daemon without manual refresh");
+    println!(
+        "Desktop action roundtrip: returned observations reconcile actual daemon without manual refresh"
+    );
 }

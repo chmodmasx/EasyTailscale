@@ -192,9 +192,15 @@ impl Demo {
             Message::StatusRead(report) if self.reading && !self.preview => {
                 if self.auto_reading {
                     let previous = self.report.as_ref().map(|report| {
-                        report.as_ref().map(|status| status.state).map_err(|error| *error)
+                        report
+                            .as_ref()
+                            .map(|status| status.state)
+                            .map_err(|error| *error)
                     });
-                    let current = report.as_ref().map(|status| status.state).map_err(|error| *error);
+                    let current = report
+                        .as_ref()
+                        .map(|status| status.state)
+                        .map_err(|error| *error);
                     if previous != Some(current) {
                         // An external state change supersedes the old action
                         // result, but an unchanged state preserves its feedback.
@@ -430,7 +436,10 @@ mod tests {
         }));
         assert!(state.begin_auto_read());
         state.update(Message::StatusRead(Ok(running_report())));
-        assert!(matches!(state.action, ActionView::Complete(Err(crate::ActionError::AccessUnverified))));
+        assert!(matches!(
+            state.action,
+            ActionView::Complete(Err(crate::ActionError::AccessUnverified))
+        ));
         assert!(state.begin_auto_read());
         let mut stopped = running_report();
         stopped.state = BackendState::Stopped;
