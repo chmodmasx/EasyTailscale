@@ -4,7 +4,8 @@ use easy_tailscale_tailscale_client::{
     CliStatus, ObservedDevice, ReadObservation, ReportedPresence,
 };
 use easy_tailscale_ui::{
-    DaemonReport, DeviceList, DeviceRow, PendingQr, PendingReport, Presence, StatusReport,
+    DaemonReport, DeviceList, DeviceRow, EnrollmentObservation, PendingQr, PendingReport, Presence,
+    StatusReport,
 };
 
 fn row(device: ObservedDevice) -> DeviceRow {
@@ -43,6 +44,15 @@ pub fn read_pending_authorization() -> PendingReport {
     CliStatus
         .pending_authorization()
         .map(|challenge| challenge.map(|challenge| PendingQr::from_verified_url(challenge.url())))
+}
+
+/// Only the explicit QR observation worker uses this comparison service.
+pub fn observe_enrollment(expected: &str) -> EnrollmentObservation {
+    match CliStatus.observe_enrollment(expected) {
+        Ok((_, true)) => EnrollmentObservation::Unchanged,
+        Ok((observation, false)) => EnrollmentObservation::Changed(Ok(project(observation))),
+        Err(error) => EnrollmentObservation::Changed(Err(error)),
+    }
 }
 
 #[cfg(test)]

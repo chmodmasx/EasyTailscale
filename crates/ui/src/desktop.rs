@@ -1,4 +1,5 @@
 //! Iced lifecycle and bounded worker dispatch; no CLI dependency.
+use crate::enrollment_observation::EnrollmentObservation;
 use crate::pending::{DISPLAY_TIME, read_requested_pending};
 use crate::{ActionError, ActionReport, LocalAction, PendingReport, StatusReport};
 use crate::{model, views};
@@ -11,6 +12,7 @@ use std::time::Instant;
 
 type Probe = fn() -> StatusReport;
 type PendingProbe = fn() -> PendingReport;
+type EnrollmentProbe = fn(&str) -> EnrollmentObservation;
 type ActionProbe = fn(LocalAction, BackendState) -> ActionReport;
 
 fn read_task(state: &mut Demo, probe: Probe, automatic: bool) -> Task<Message> {
@@ -135,6 +137,7 @@ fn update(
     message: Message,
     probe: Probe,
     pending: PendingProbe,
+    enrollment: EnrollmentProbe,
     action: ActionProbe,
 ) -> Task<Message> {
     if matches!(message, Message::Refresh) {
@@ -146,7 +149,7 @@ fn update(
         }
         return Task::batch([
             if state.page == model::Page::Enrollment {
-                crate::enrollment_observation::read_task(state, probe)
+                crate::enrollment_observation::read_task(state, enrollment)
             } else {
                 read_task(state, probe, true)
             },
@@ -198,11 +201,14 @@ pub fn run(
     preview: bool,
     probe: Probe,
     pending: PendingProbe,
+    enrollment: EnrollmentProbe,
     action: ActionProbe,
 ) -> iced::Result {
     iced::application(
         move || boot(preview, probe),
-        move |state: &mut Demo, message| update(state, message, probe, pending, action),
+        move |state: &mut Demo, message| {
+            update(state, message, probe, pending, enrollment, action)
+        },
         view,
     )
     .title(if preview {

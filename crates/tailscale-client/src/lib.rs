@@ -21,7 +21,7 @@ pub use inventory::{ObservedDevice, ObservedNetwork, ReportedPresence, decode_in
 #[cfg(all(feature = "cli", target_os = "linux"))]
 mod observation;
 #[cfg(all(feature = "cli", target_os = "linux"))]
-pub use observation::{ReadObservation, decode_observation};
+pub use observation::{ReadObservation, decode_enrollment_observation, decode_observation};
 
 #[cfg(all(feature = "cli", target_os = "linux"))]
 mod enrollment_stream;

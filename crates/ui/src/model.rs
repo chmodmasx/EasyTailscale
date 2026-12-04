@@ -1,4 +1,5 @@
 //! Presentation state. Normal mode accepts only a redacted daemon report.
+use crate::enrollment_observation::EnrollmentObservation;
 use crate::local_action::ActionView;
 use crate::pending::PendingView;
 use crate::{ActionReport, LocalAction, PendingReport, StatusReport};
@@ -33,7 +34,7 @@ pub enum Message {
     StatusRead(StatusReport),
     RequestPending,
     PendingRead(u64, PendingReport, Instant),
-    EnrollmentObserved(u64, StatusReport),
+    EnrollmentObserved(u64, EnrollmentObservation),
     PendingExpired(u64),
     PendingTimerEnded,
     ProposeLocalAction,
@@ -145,15 +146,15 @@ impl Demo {
         self.pending.begin_observation()
     }
 
-    fn enrollment_observed(&mut self, id: u64, report: StatusReport) {
+    fn enrollment_observed(&mut self, id: u64, observation: EnrollmentObservation) {
         if !self.pending.finish_observation(id) || self.preview || self.page != Page::Enrollment {
             return;
         }
-        if matches!(&report, Ok(status) if status.state == BackendState::NeedsLogin) {
+        let EnrollmentObservation::Changed(report) = observation else {
             return;
-        }
+        };
         // This describes the current daemon, not proof that this particular
-        // QR or profile was authorized. Never keep a code on incompatible state.
+        // QR or profile was authorized. A different/missing URL also hides it.
         self.pending.clear();
         self.action.clear();
         self.report = Some(report);
@@ -516,9 +517,10 @@ mod tests {
         assert!(!state.begin_auto_read());
         assert!(!state.can_request_pending());
         assert_eq!(state.begin_local_action(), None);
-        let mut status = running_report();
-        status.state = BackendState::NeedsLogin;
-        state.update(Message::EnrollmentObserved(id, Ok(status)));
+        state.update(Message::EnrollmentObserved(
+            id,
+            EnrollmentObservation::Unchanged,
+        ));
         assert_eq!(state.page, Page::Enrollment);
         assert!(state.pending.data().is_some());
         assert_eq!(state.begin_enrollment_observation(), Some(id));
@@ -538,7 +540,10 @@ mod tests {
             assert_eq!(state.begin_enrollment_observation(), Some(id));
             let mut status = running_report();
             status.state = backend;
-            state.update(Message::EnrollmentObserved(id, Ok(status.clone())));
+            state.update(Message::EnrollmentObserved(
+                id,
+                EnrollmentObservation::Changed(Ok(status.clone())),
+            ));
             assert_eq!(state.page, Page::Devices);
             assert_eq!(state.report, Some(Ok(status)));
             assert!(state.pending.data().is_none());
@@ -552,12 +557,31 @@ mod tests {
     }
 
     #[test]
+    fn changed_or_missing_challenge_hides_code_without_starting_another() {
+        let (mut state, id, _rx) = visible_enrollment();
+        assert_eq!(state.pending.expected_url(), Some(SAMPLE));
+        assert_eq!(state.begin_enrollment_observation(), Some(id));
+        let mut status = running_report();
+        status.state = BackendState::NeedsLogin;
+        state.update(Message::EnrollmentObserved(
+            id,
+            EnrollmentObservation::Changed(Ok(status.clone())),
+        ));
+        assert_eq!(state.page, Page::Devices);
+        assert_eq!(state.report, Some(Ok(status)));
+        assert!(state.pending.data().is_none());
+        assert!(state.pending.expected_url().is_none());
+        assert_eq!(state.begin_enrollment_observation(), None);
+        assert!(state.can_request_pending());
+    }
+
+    #[test]
     fn enrollment_error_hides_code_and_preserves_actual_error() {
         let (mut state, id, _rx) = visible_enrollment();
         assert_eq!(state.begin_enrollment_observation(), Some(id));
         state.update(Message::EnrollmentObserved(
             id,
-            Err(BackendError::Unavailable),
+            EnrollmentObservation::Changed(Err(BackendError::Unavailable)),
         ));
         assert_eq!(state.page, Page::Devices);
         assert_eq!(state.report, Some(Err(BackendError::Unavailable)));
@@ -576,7 +600,10 @@ mod tests {
         assert!(!state.begin_read());
         assert!(!state.can_request_pending());
         assert_eq!(state.begin_local_action(), None);
-        state.update(Message::EnrollmentObserved(id, Ok(running_report())));
+        state.update(Message::EnrollmentObserved(
+            id,
+            EnrollmentObservation::Changed(Ok(running_report())),
+        ));
         assert_eq!(state.report, original);
         assert!(!state.pending.busy());
         assert!(state.begin_read());
@@ -589,7 +616,10 @@ mod tests {
         state.update(Message::PendingExpired(first));
         assert!(state.pending.data().is_none());
         assert!(state.pending.busy());
-        state.update(Message::EnrollmentObserved(first, Ok(running_report())));
+        state.update(Message::EnrollmentObserved(
+            first,
+            EnrollmentObservation::Changed(Ok(running_report())),
+        ));
         assert_eq!(state.page, Page::Enrollment);
         assert_eq!(state.begin_enrollment_observation(), None);
         state.update(Message::Navigate(Page::Devices));
@@ -602,11 +632,17 @@ mod tests {
             Instant::now() + crate::pending::DISPLAY_TIME,
         ));
         assert_eq!(state.begin_enrollment_observation(), Some(second));
-        state.update(Message::EnrollmentObserved(first, Ok(running_report())));
+        state.update(Message::EnrollmentObserved(
+            first,
+            EnrollmentObservation::Changed(Ok(running_report())),
+        ));
         assert_eq!(state.page, Page::Enrollment);
         assert!(state.pending.data().is_some());
         assert!(state.pending.busy());
-        state.update(Message::EnrollmentObserved(second, Ok(running_report())));
+        state.update(Message::EnrollmentObserved(
+            second,
+            EnrollmentObservation::Changed(Ok(running_report())),
+        ));
         assert_eq!(state.page, Page::Devices);
     }
 

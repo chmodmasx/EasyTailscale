@@ -9,7 +9,7 @@ use iced::widget::qr_code;
 
 pub(crate) const DISPLAY_TIME: Duration = Duration::from_secs(45);
 
-/// Transported only after explicit user request. No secret in Debug output.
+/// Transported only within an explicitly requested QR lifecycle. Debug is redacted.
 #[derive(Clone)]
 pub struct PendingQr(String);
 
@@ -55,7 +55,7 @@ pub(crate) enum Display {
     Reading,
     NoneAvailable,
     Failed(BackendError),
-    Visible(qr_code::Data, Instant),
+    Visible(qr_code::Data, Instant, PendingQr),
     Expired,
 }
 
@@ -136,7 +136,7 @@ impl PendingView {
         self.display = match report {
             Ok(Some(payload)) if Instant::now() < deadline => {
                 match qr_code::Data::new(&payload.0) {
-                    Ok(data) => Display::Visible(data, deadline),
+                    Ok(data) => Display::Visible(data, deadline, payload),
                     Err(_) => Display::Failed(BackendError::MalformedResponse),
                 }
             }
@@ -157,9 +157,19 @@ impl PendingView {
         }
     }
 
+    /// Borrow only while the explicitly displayed challenge is still visible.
+    pub(crate) fn expected_url(&self) -> Option<&str> {
+        match &self.display {
+            Display::Visible(_, deadline, payload) if Instant::now() < *deadline => {
+                Some(payload.0.as_str())
+            }
+            _ => None,
+        }
+    }
+
     pub fn data(&self) -> Option<&qr_code::Data> {
         match &self.display {
-            Display::Visible(data, deadline) if Instant::now() < *deadline => Some(data),
+            Display::Visible(data, deadline, _) if Instant::now() < *deadline => Some(data),
             _ => None,
         }
     }

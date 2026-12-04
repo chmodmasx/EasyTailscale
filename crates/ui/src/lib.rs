@@ -30,3 +30,6 @@ mod refresh_clock;
 
 #[cfg(feature = "desktop")]
 mod enrollment_observation;
+
+#[cfg(feature = "desktop")]
+pub use enrollment_observation::EnrollmentObservation;
