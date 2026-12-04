@@ -206,9 +206,7 @@ pub fn run(
 ) -> iced::Result {
     iced::application(
         move || boot(preview, probe),
-        move |state: &mut Demo, message| {
-            update(state, message, probe, pending, enrollment, action)
-        },
+        move |state: &mut Demo, message| update(state, message, probe, pending, enrollment, action),
         view,
     )
     .title(if preview {

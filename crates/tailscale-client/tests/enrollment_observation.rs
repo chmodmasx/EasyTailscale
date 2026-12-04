@@ -21,10 +21,12 @@ fn same_challenge_is_current_only_during_needs_login() {
 #[test]
 fn replacement_missing_and_unsupported_urls_are_not_current() {
     for bytes in [
-        br#"{"BackendState":"NeedsLogin","AuthURL":"https://login.tailscale.com/a/synthetic-b"}"#.as_slice(),
+        br#"{"BackendState":"NeedsLogin","AuthURL":"https://login.tailscale.com/a/synthetic-b"}"#
+            .as_slice(),
         br#"{"BackendState":"NeedsLogin"}"#.as_slice(),
         br#"{"BackendState":"NeedsLogin","AuthURL":""}"#.as_slice(),
-        br#"{"BackendState":"NeedsLogin","AuthURL":"https://example.invalid/a/synthetic-a"}"#.as_slice(),
+        br#"{"BackendState":"NeedsLogin","AuthURL":"https://example.invalid/a/synthetic-a"}"#
+            .as_slice(),
     ] {
         let (report, same) = decode_enrollment_observation(bytes, 1, EXPECTED).unwrap();
         assert!(!same);
@@ -50,11 +52,7 @@ fn terminal_state_overrides_even_a_matching_url() {
 #[test]
 fn malformed_challenge_cannot_keep_code_visible() {
     assert!(matches!(
-        decode_enrollment_observation(
-            br#"{"BackendState":"NeedsLogin","AuthURL":7}"#,
-            1,
-            EXPECTED,
-        ),
+        decode_enrollment_observation(br#"{"BackendState":"NeedsLogin","AuthURL":7}"#, 1, EXPECTED,),
         Err(BackendError::MalformedResponse)
     ));
 }
