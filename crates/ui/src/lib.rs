@@ -27,3 +27,6 @@ pub use local_action::{ActionError, ActionReport, LocalAction};
 
 #[cfg(feature = "desktop")]
 mod refresh_clock;
+
+#[cfg(feature = "desktop")]
+mod enrollment_observation;

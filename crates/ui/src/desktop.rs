@@ -145,7 +145,11 @@ fn update(
             return Task::none();
         }
         return Task::batch([
-            read_task(state, probe, true),
+            if state.page == model::Page::Enrollment {
+                crate::enrollment_observation::read_task(state, probe)
+            } else {
+                read_task(state, probe, true)
+            },
             crate::refresh_clock::next_tick(),
         ]);
     }
@@ -160,7 +164,10 @@ fn update(
         && matches!(message, Message::Navigate(model::Page::Devices));
     let pending_finished = !state.preview
         && state.page == model::Page::Devices
-        && matches!(message, Message::PendingRead(..));
+        && matches!(
+            message,
+            Message::PendingRead(..) | Message::EnrollmentObserved(..)
+        );
     let open_pending = matches!(
         &message,
         Message::LocalActionFinished(report) if state.should_open_pending(report)

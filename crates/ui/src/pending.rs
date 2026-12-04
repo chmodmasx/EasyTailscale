@@ -63,6 +63,7 @@ pub(crate) struct PendingView {
     next: u64,
     active: Option<u64>,
     reading: Option<u64>,
+    observing: Option<u64>,
     cancel_timer: Option<Sender<()>>,
     pub display: Display,
 }
@@ -73,6 +74,7 @@ impl Default for PendingView {
             next: 0,
             active: None,
             reading: None,
+            observing: None,
             cancel_timer: None,
             display: Display::Idle,
         }
@@ -81,7 +83,26 @@ impl Default for PendingView {
 
 impl PendingView {
     pub fn busy(&self) -> bool {
-        self.reading.is_some()
+        self.reading.is_some() || self.observing.is_some()
+    }
+
+    /// Observe only an explicitly displayed, unexpired challenge. The gate
+    /// remains held until the worker returns, even after navigation or expiry.
+    pub fn begin_observation(&mut self) -> Option<u64> {
+        if self.busy() || self.data().is_none() {
+            return None;
+        }
+        let id = self.active?;
+        self.observing = Some(id);
+        Some(id)
+    }
+
+    pub fn finish_observation(&mut self, id: u64) -> bool {
+        if self.observing != Some(id) {
+            return false;
+        }
+        self.observing = None;
+        self.active == Some(id) && self.data().is_some()
     }
 
     pub fn begin(&mut self, cancel_timer: Sender<()>) -> Option<u64> {
@@ -101,7 +122,7 @@ impl PendingView {
         self.active = None;
         self.cancel_timer = None;
         self.display = Display::Idle;
-        // Keep the in-flight read gate until its actual completion.
+        // Keep in-flight lookup and observation gates until actual completion.
     }
 
     pub fn read(&mut self, id: u64, report: PendingReport, deadline: Instant) {

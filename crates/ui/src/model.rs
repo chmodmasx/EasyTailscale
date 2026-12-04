@@ -33,6 +33,7 @@ pub enum Message {
     StatusRead(StatusReport),
     RequestPending,
     PendingRead(u64, PendingReport, Instant),
+    EnrollmentObserved(u64, StatusReport),
     PendingExpired(u64),
     PendingTimerEnded,
     ProposeLocalAction,
@@ -132,6 +133,33 @@ impl Demo {
         true
     }
 
+    pub fn begin_enrollment_observation(&mut self) -> Option<u64> {
+        if self.preview
+            || self.page != Page::Enrollment
+            || self.reading
+            || self.action.busy()
+            || self.action.confirming()
+        {
+            return None;
+        }
+        self.pending.begin_observation()
+    }
+
+    fn enrollment_observed(&mut self, id: u64, report: StatusReport) {
+        if !self.pending.finish_observation(id) || self.preview || self.page != Page::Enrollment {
+            return;
+        }
+        if matches!(&report, Ok(status) if status.state == BackendState::NeedsLogin) {
+            return;
+        }
+        // This describes the current daemon, not proof that this particular
+        // QR or profile was authorized. Never keep a code on incompatible state.
+        self.pending.clear();
+        self.action.clear();
+        self.report = Some(report);
+        self.page = Page::Devices;
+    }
+
     pub fn can_request_pending(&self) -> bool {
         !self.preview
             && self.page == Page::Devices
@@ -213,6 +241,7 @@ impl Demo {
             }
             Message::PendingRead(id, report, deadline) => self.pending.read(id, report, deadline),
             Message::PendingExpired(id) => self.pending.expire(id),
+            Message::EnrollmentObserved(id, report) => self.enrollment_observed(id, report),
             Message::ProposeLocalAction => {
                 if let Some(state) = self.local_action_state() {
                     self.action.propose(state);
@@ -453,6 +482,132 @@ mod tests {
         let mut state = Demo::with_choice(ThemeChoice::System, Page::Devices);
         assert!(!state.begin_auto_read());
         assert!(!state.reading);
+    }
+
+    fn visible_enrollment() -> (Demo, u64, std::sync::mpsc::Receiver<()>) {
+        let mut state = Demo::new(false);
+        let mut status = running_report();
+        status.state = BackendState::NeedsLogin;
+        assert!(state.begin_read());
+        state.update(Message::StatusRead(Ok(status)));
+        assert!(state.can_request_pending());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let id = state.pending.begin(tx).unwrap();
+        state.page = Page::Enrollment;
+        state.update(Message::PendingRead(
+            id,
+            Ok(Some(crate::PendingQr::from_verified_url(SAMPLE))),
+            Instant::now() + crate::pending::DISPLAY_TIME,
+        ));
+        assert!(state.pending.data().is_some());
+        (state, id, rx)
+    }
+
+    #[test]
+    fn enrollment_observes_only_an_explicit_visible_code() {
+        let mut normal = Demo::new(false);
+        assert_eq!(normal.begin_enrollment_observation(), None);
+        let mut preview = Demo::with_choice(ThemeChoice::System, Page::Enrollment);
+        assert_eq!(preview.begin_enrollment_observation(), None);
+        let (mut state, id, _rx) = visible_enrollment();
+        assert_eq!(state.begin_enrollment_observation(), Some(id));
+        assert_eq!(state.begin_enrollment_observation(), None);
+        assert!(!state.begin_read());
+        assert!(!state.begin_auto_read());
+        assert!(!state.can_request_pending());
+        assert_eq!(state.begin_local_action(), None);
+        let mut status = running_report();
+        status.state = BackendState::NeedsLogin;
+        state.update(Message::EnrollmentObserved(id, Ok(status)));
+        assert_eq!(state.page, Page::Enrollment);
+        assert!(state.pending.data().is_some());
+        assert_eq!(state.begin_enrollment_observation(), Some(id));
+    }
+
+    #[test]
+    fn enrollment_returns_to_devices_with_observed_daemon_state() {
+        for backend in [
+            BackendState::Running,
+            BackendState::NeedsMachineAuth,
+            BackendState::Starting,
+            BackendState::Stopped,
+            BackendState::NoState,
+            BackendState::Unknown,
+        ] {
+            let (mut state, id, rx) = visible_enrollment();
+            assert_eq!(state.begin_enrollment_observation(), Some(id));
+            let mut status = running_report();
+            status.state = backend;
+            state.update(Message::EnrollmentObserved(id, Ok(status.clone())));
+            assert_eq!(state.page, Page::Devices);
+            assert_eq!(state.report, Some(Ok(status)));
+            assert!(state.pending.data().is_none());
+            assert!(!state.pending.busy());
+            assert!(matches!(
+                rx.try_recv(),
+                Err(std::sync::mpsc::TryRecvError::Disconnected)
+            ));
+            assert!(state.begin_auto_read());
+        }
+    }
+
+    #[test]
+    fn enrollment_error_hides_code_and_preserves_actual_error() {
+        let (mut state, id, _rx) = visible_enrollment();
+        assert_eq!(state.begin_enrollment_observation(), Some(id));
+        state.update(Message::EnrollmentObserved(
+            id,
+            Err(BackendError::Unavailable),
+        ));
+        assert_eq!(state.page, Page::Devices);
+        assert_eq!(state.report, Some(Err(BackendError::Unavailable)));
+        assert!(state.pending.data().is_none());
+        assert!(state.begin_auto_read());
+    }
+
+    #[test]
+    fn enrollment_navigation_retains_gate_and_ignores_late_report() {
+        let (mut state, id, _rx) = visible_enrollment();
+        let original = state.report.clone();
+        assert_eq!(state.begin_enrollment_observation(), Some(id));
+        state.update(Message::Navigate(Page::Devices));
+        assert!(state.pending.data().is_none());
+        assert!(state.pending.busy());
+        assert!(!state.begin_read());
+        assert!(!state.can_request_pending());
+        assert_eq!(state.begin_local_action(), None);
+        state.update(Message::EnrollmentObserved(id, Ok(running_report())));
+        assert_eq!(state.report, original);
+        assert!(!state.pending.busy());
+        assert!(state.begin_read());
+    }
+
+    #[test]
+    fn enrollment_expiry_and_stale_generation_do_not_reopen_or_redirect() {
+        let (mut state, first, _rx) = visible_enrollment();
+        assert_eq!(state.begin_enrollment_observation(), Some(first));
+        state.update(Message::PendingExpired(first));
+        assert!(state.pending.data().is_none());
+        assert!(state.pending.busy());
+        state.update(Message::EnrollmentObserved(first, Ok(running_report())));
+        assert_eq!(state.page, Page::Enrollment);
+        assert_eq!(state.begin_enrollment_observation(), None);
+        state.update(Message::Navigate(Page::Devices));
+        let (tx, _second_rx) = std::sync::mpsc::channel();
+        let second = state.pending.begin(tx).unwrap();
+        state.page = Page::Enrollment;
+        state.update(Message::PendingRead(
+            second,
+            Ok(Some(crate::PendingQr::from_verified_url(SAMPLE))),
+            Instant::now() + crate::pending::DISPLAY_TIME,
+        ));
+        assert_eq!(state.begin_enrollment_observation(), Some(second));
+        state.update(Message::EnrollmentObserved(first, Ok(running_report())));
+        assert_eq!(state.page, Page::Enrollment);
+        assert!(state.pending.data().is_some());
+        assert!(state.pending.busy());
+        state.update(Message::EnrollmentObserved(second, Ok(running_report())));
+        assert_eq!(state.page, Page::Devices);
     }
 
     #[test]
