@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 control="$(realpath "$1")"
 desktop_mode="${2:-}"
-case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -36,6 +36,7 @@ install -m 0755 "$test_bin" "$work/adapter-tests"
 install -m 0755 "$control" "$work/testcontrol"
 install -m 0644 tests/tailscale/service-traffic.sh "$work/service-traffic.sh"
 install -m 0644 tests/tailscale/stopped-persistence.sh "$work/stopped-persistence.sh"
+install -m 0644 tests/tailscale/approval.sh "$work/approval.sh"
 docker pull "$upstream"
 docker pull "$runtime"
 if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial ]]; then
@@ -91,6 +92,7 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
   --mount "type=bind,src=$work/testcontrol,dst=/usr/local/bin/testcontrol,readonly" \
   --mount "type=bind,src=$work/service-traffic.sh,dst=/usr/local/bin/service-traffic.sh,readonly" \
   --mount "type=bind,src=$work/stopped-persistence.sh,dst=/usr/local/bin/stopped-persistence.sh,readonly" \
+  --mount "type=bind,src=$work/approval.sh,dst=/usr/local/bin/approval.sh,readonly" \
   --mount "type=bind,src=$work/adapter-tests,dst=/usr/local/bin/adapter-tests,readonly" \
   "${extra_mounts[@]}" \
   --entrypoint /bin/bash "$runtime" -ec '
@@ -104,6 +106,10 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
     export TS_NETCHECK_GENERATE_204_URL=http://127.0.0.1:18080/generate_204
     if [[ "$EASY_FIXTURE_MODE" == pending || "$EASY_FIXTURE_MODE" == initial || "$EASY_FIXTURE_MODE" == desktop-initial ]]; then
       export EASY_FIXTURE_REQUIRE_AUTH=1
+    fi
+    if [[ "$EASY_FIXTURE_MODE" == approval ]]; then
+      export EASY_FIXTURE_REQUIRE_AUTH=1
+      mkdir -m 0700 /tmp/easy-fixture-approval
     fi
     /usr/local/bin/testcontrol >/tmp/control.log 2>&1 &
     control=$!
@@ -145,11 +151,14 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
       done
       exit 1
     }
-    if [[ "$EASY_FIXTURE_MODE" == initial || "$EASY_FIXTURE_MODE" == desktop-initial ]]; then
+    if [[ "$EASY_FIXTURE_MODE" == initial || "$EASY_FIXTURE_MODE" == desktop-initial || "$EASY_FIXTURE_MODE" == approval ]]; then
       # Configure the disposable daemon for the local test provider only.
       # This is fixture setup, not a production operation.
       /usr/bin/tailscale debug localapi POST start "{\"UpdatePrefs\":{\"ControlURL\":\"http://127.0.0.1:18080\",\"WantRunning\":false,\"LoggedOut\":true,\"OperatorUser\":\"nobody\",\"Hostname\":\"fixture-a\"}}" >/tmp/configure.log 2>&1 || failure initial-config
-      if [[ "$EASY_FIXTURE_MODE" == desktop-initial ]]; then
+      if [[ "$EASY_FIXTURE_MODE" == approval ]]; then
+        source /usr/local/bin/approval.sh
+        approval_gate
+      elif [[ "$EASY_FIXTURE_MODE" == desktop-initial ]]; then
         setpriv --reuid=nobody --regid=nogroup --clear-groups -- mkdir -p /tmp/desktop-home
         setpriv --reuid=nobody --regid=nogroup --clear-groups -- env HOME=/tmp/desktop-home bash /usr/local/bin/capture-normal.sh /evidence/05-initial.png initial || failure desktop-initial
       else

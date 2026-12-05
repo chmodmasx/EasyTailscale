@@ -204,3 +204,69 @@ fn stopped_after_restart() {
     }
     println!("Explicit disconnect persisted across daemon restart: PASS");
 }
+
+// The expected URL is deliberately synthetic and never obtained from the
+// local provider. Production must not accept the fixture's actual URL.
+const SYNTHETIC_EXPECTED: &str = "https://login.tailscale.com/a/synthetic-approval";
+
+#[test]
+#[ignore = "requires isolated approval scenario before authentication"]
+fn approval_observes_pending() {
+    let (report, same) = CliStatus
+        .observe_enrollment(SYNTHETIC_EXPECTED)
+        .expect("pending observation");
+    assert_eq!(report.status.state, BackendState::NeedsLogin);
+    assert!(!same);
+    assert!(report.inventory.unwrap().is_none());
+    assert!(matches!(
+        CliStatus.pending_authorization(),
+        Err(BackendError::Unsupported)
+    ));
+    println!("Actual pending state observed; nonofficial QR rejected");
+}
+
+#[test]
+#[ignore = "requires isolated approval scenario before administrative approval"]
+fn approval_observes_admin_required() {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(25);
+    loop {
+        let (report, same) = CliStatus
+            .observe_enrollment(SYNTHETIC_EXPECTED)
+            .expect("approval observation");
+        assert!(!same);
+        match report.status.state {
+            BackendState::NeedsMachineAuth => break,
+            BackendState::Running => panic!("FIXTURE_CHECK: running-before-approval"),
+            _ if std::time::Instant::now() >= deadline => {
+                panic!("FIXTURE_CHECK: approval-state-timeout");
+            }
+            _ => std::thread::sleep(std::time::Duration::from_millis(200)),
+        }
+    }
+    for _ in 0..5 {
+        let (report, same) = CliStatus
+            .observe_enrollment(SYNTHETIC_EXPECTED)
+            .expect("approval state stability");
+        assert_eq!(report.status.state, BackendState::NeedsMachineAuth);
+        assert!(!same);
+        assert!(report.inventory.unwrap().is_none());
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    println!("Actual administrator approval required; no connected inventory");
+}
+
+#[test]
+#[ignore = "requires isolated approval scenario after administrative approval"]
+fn approval_observes_running() {
+    wait_for(BackendState::Running);
+    let (report, same) = CliStatus
+        .observe_enrollment(SYNTHETIC_EXPECTED)
+        .expect("running observation");
+    assert_eq!(report.status.state, BackendState::Running);
+    assert!(!same);
+    let inventory = report.inventory.unwrap().unwrap();
+    assert_eq!(inventory.local.name, "fixture-a");
+    assert_eq!(inventory.tailnet_id, "synthetic-network-a");
+    assert!(inventory.peers.is_empty());
+    println!("Actual approved daemon Running; identified local inventory recovered");
+}

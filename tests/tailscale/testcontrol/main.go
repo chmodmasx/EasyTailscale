@@ -74,9 +74,13 @@ func main() {
 			},
 		},
 		RequireAuth: os.Getenv("EASY_FIXTURE_REQUIRE_AUTH") == "1",
+		RequireMachineAuth: os.Getenv("EASY_FIXTURE_MODE") == "approval",
 		AllNodesSameUser: true,
 		AllOnline: true,
 		Logf: discard,
+	}
+	if os.Getenv("EASY_FIXTURE_MODE") == "approval" {
+		go runApprovalScenario(control)
 	}
 	if err := http.Serve(listener, control); err != nil {
 		log.Fatal("fixture server stopped")
