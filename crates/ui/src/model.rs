@@ -1,6 +1,8 @@
 //! Presentation state. Normal mode accepts only a redacted daemon report.
 use crate::enrollment_observation::EnrollmentObservation;
+use crate::ipn_runtime::Runtime;
 use crate::local_action::ActionView;
+use crate::observation_schedule::{WatchExit, WatchId};
 use crate::pending::PendingView;
 use crate::{ActionReport, LocalAction, PendingReport, StatusReport};
 use easy_tailscale_core::BackendState;
@@ -31,6 +33,8 @@ pub enum Message {
     Refresh,
     AutoRefresh,
     RefreshClockEnded,
+    IpnSignal(WatchId),
+    IpnFinished(WatchId, WatchExit),
     StatusRead(StatusReport),
     RequestPending,
     PendingRead(u64, PendingReport, Instant),
@@ -55,6 +59,7 @@ pub struct Demo {
     pub auto_reading: bool,
     pub pending: PendingView,
     pub action: ActionView,
+    pub ipn: Option<Runtime>,
 }
 
 impl Demo {
@@ -92,6 +97,7 @@ impl Demo {
             auto_reading: false,
             pending: PendingView::default(),
             action: ActionView::default(),
+            ipn: None,
             data: qr_code::Data::new(SAMPLE).expect("fixed synthetic QR"),
         }
     }
@@ -121,6 +127,20 @@ impl Demo {
         self.reading = true;
         self.auto_reading = false;
         true
+    }
+
+    pub fn can_event_read(&self) -> bool {
+        match self.page {
+            Page::Devices => self.can_begin_read() && !self.action.confirming(),
+            Page::Enrollment => {
+                !self.preview
+                    && !self.reading
+                    && !self.pending.busy()
+                    && !self.action.busy()
+                    && !self.action.confirming()
+                    && self.pending.data().is_some()
+            }
+        }
     }
 
     pub fn begin_auto_read(&mut self) -> bool {
@@ -263,6 +283,8 @@ impl Demo {
             | Message::Refresh
             | Message::AutoRefresh
             | Message::RefreshClockEnded
+            | Message::IpnSignal(_)
+            | Message::IpnFinished(..)
             | Message::StatusRead(_) => {}
         }
     }

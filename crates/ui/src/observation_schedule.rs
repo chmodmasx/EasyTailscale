@@ -166,7 +166,11 @@ mod tests {
             assert!(schedule.finish_watch(id, WatchExit::Retryable, now));
             assert!(schedule.begin_watch(now).is_none());
             now += Duration::from_secs(seconds);
-            assert!(schedule.begin_watch(now - Duration::from_millis(1)).is_none());
+            assert!(
+                schedule
+                    .begin_watch(now - Duration::from_millis(1))
+                    .is_none()
+            );
         }
         let id = schedule.begin_watch(now).unwrap();
         now += STABLE_WINDOW;

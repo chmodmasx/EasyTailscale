@@ -36,3 +36,8 @@ pub use enrollment_observation::EnrollmentObservation;
 
 /// Toolkit-independent IPN lifecycle and refresh scheduling policy.
 pub mod observation_schedule;
+
+#[cfg(feature = "desktop")]
+mod ipn_runtime;
+#[cfg(feature = "desktop")]
+pub use ipn_runtime::WatchProbe;

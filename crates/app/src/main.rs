@@ -5,11 +5,12 @@ fn main() -> std::process::ExitCode {
     use std::process::ExitCode;
 
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let preview = match args.as_slice() {
-        [] => false,
-        [arg] if arg == "--preview" => true,
+    let (preview, experimental_ipn) = match args.as_slice() {
+        [] => (false, false),
+        [arg] if arg == "--preview" => (true, false),
+        [arg] if arg == "--experimental-ipn" => (false, true),
         _ => {
-            eprintln!("Usage: easy-tailscale-app [--preview]");
+            eprintln!("Usage: easy-tailscale-app [--preview | --experimental-ipn]");
             return ExitCode::FAILURE;
         }
     };
@@ -20,6 +21,7 @@ fn main() -> std::process::ExitCode {
         easy_tailscale_app::desktop_read::read_pending_authorization,
         easy_tailscale_app::desktop_read::observe_enrollment,
         easy_tailscale_app::desktop_action::apply_local_action,
+        experimental_ipn.then_some(easy_tailscale_app::desktop_ipn::observe),
     ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

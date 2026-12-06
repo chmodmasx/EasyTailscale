@@ -225,3 +225,6 @@ pub mod desktop_action;
 
 #[cfg(feature = "desktop")]
 mod desktop_reconcile;
+
+#[cfg(feature = "desktop")]
+pub mod desktop_ipn;

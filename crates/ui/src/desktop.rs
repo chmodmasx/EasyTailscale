@@ -1,5 +1,6 @@
 //! Iced lifecycle and bounded worker dispatch; no CLI dependency.
 use crate::enrollment_observation::EnrollmentObservation;
+use crate::ipn_runtime::{Runtime, WatchProbe};
 use crate::pending::{DISPLAY_TIME, read_requested_pending};
 use crate::{ActionError, ActionReport, LocalAction, PendingReport, StatusReport};
 use crate::{model, views};
@@ -118,11 +119,15 @@ fn action_task(state: &mut Demo, action: ActionProbe) -> Task<Message> {
     )
 }
 
-fn boot(preview: bool, probe: Probe) -> (Demo, Task<Message>) {
+fn boot(preview: bool, probe: Probe, watch: Option<WatchProbe>) -> (Demo, Task<Message>) {
     let mut state = Demo::new(preview);
+    if !preview {
+        state.ipn = watch.map(Runtime::new);
+    }
     let task = Task::batch([
         iced::system::theme().map(Message::SystemTheme),
         read_task(&mut state, probe, false),
+        state.ipn.as_mut().map_or_else(Task::none, Runtime::start),
         if preview {
             Task::none()
         } else {
@@ -185,6 +190,55 @@ fn update(
     Task::none()
 }
 
+// The established read/action gate remains authoritative. Event notifications
+// only request a new observation, never a mutation or a pending URL lookup.
+fn update_with_events(
+    state: &mut Demo,
+    message: Message,
+    probe: Probe,
+    pending: PendingProbe,
+    enrollment: EnrollmentProbe,
+    action: ActionProbe,
+) -> Task<Message> {
+    let tick = matches!(message, Message::AutoRefresh);
+    match &message {
+        Message::IpnSignal(id) => {
+            if let Some(runtime) = &mut state.ipn {
+                runtime.signal(*id);
+            }
+        }
+        Message::IpnFinished(id, exit) => {
+            if let Some(runtime) = &mut state.ipn {
+                runtime.finished(*id, *exit);
+            }
+        }
+        _ => {}
+    }
+    let ordinary = update(state, message, probe, pending, enrollment, action);
+    let allowed = state.can_event_read();
+    let requested = state
+        .ipn
+        .as_mut()
+        .is_some_and(|runtime| runtime.take_refresh(allowed));
+    let observation = if requested {
+        if state.page == model::Page::Enrollment {
+            crate::enrollment_observation::read_task(state, enrollment)
+        } else {
+            read_task(state, probe, true)
+        }
+    } else {
+        Task::none()
+    };
+    // Deferred invalidations and reconnects are also revisited by the
+    // existing five-second clock. No new periodic GUI timer is required.
+    let restart = if tick {
+        state.ipn.as_mut().map_or_else(Task::none, Runtime::start)
+    } else {
+        Task::none()
+    };
+    Task::batch([ordinary, observation, restart])
+}
+
 fn subscription(_: &Demo) -> Subscription<Message> {
     iced::system::theme_changes().map(Message::SystemTheme)
 }
@@ -203,10 +257,13 @@ pub fn run(
     pending: PendingProbe,
     enrollment: EnrollmentProbe,
     action: ActionProbe,
+    watch: Option<WatchProbe>,
 ) -> iced::Result {
     iced::application(
-        move || boot(preview, probe),
-        move |state: &mut Demo, message| update(state, message, probe, pending, enrollment, action),
+        move || boot(preview, probe, watch),
+        move |state: &mut Demo, message| {
+            update_with_events(state, message, probe, pending, enrollment, action)
+        },
         view,
     )
     .title(if preview {
