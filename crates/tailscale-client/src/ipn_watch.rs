@@ -130,7 +130,12 @@ pub fn watch_ipn(
     let mut decoder = Decoder::default();
     match process::stream_waiting(
         path,
-        &["debug", "localapi", "GET", "/localapi/v0/watch-ipn-bus?mask=2"],
+        &[
+            "debug",
+            "localapi",
+            "GET",
+            "/localapi/v0/watch-ipn-bus?mask=2",
+        ],
         WINDOW,
         MAX_TOTAL,
         cancelled,
@@ -140,7 +145,9 @@ pub fn watch_ipn(
             Ok(()) => IpnWatchEnd::Closed,
             Err(error) => IpnWatchEnd::Failed(error),
         },
-        ProcessEnd::NotStarted(error) | ProcessEnd::Reaped(Err(error)) => IpnWatchEnd::Failed(error),
+        ProcessEnd::NotStarted(error) | ProcessEnd::Reaped(Err(error)) => {
+            IpnWatchEnd::Failed(error)
+        }
         ProcessEnd::Unconfirmed => IpnWatchEnd::Unconfirmed,
     }
 }
