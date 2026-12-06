@@ -50,6 +50,8 @@ jobs:
           bash -n tests/tailscale/gui-actions.sh
           bash -n tests/tailscale/service-traffic.sh
           bash -n tests/tailscale/stopped-persistence.sh
+          bash -n tests/tailscale/approval.sh
+          bash -n tests/tailscale/ipn-watch.sh
           bash -n tests/wayland/session.sh
           bash -n tests/wayland/build-pointer.sh
       - name: Run two official daemons in a network-isolated container
@@ -94,6 +96,8 @@ jobs:
           bash -n tests/tailscale/gui-actions.sh
           bash -n tests/tailscale/service-traffic.sh
           bash -n tests/tailscale/stopped-persistence.sh
+          bash -n tests/tailscale/approval.sh
+          bash -n tests/tailscale/ipn-watch.sh
           bash -n tests/wayland/session.sh
           bash -n tests/wayland/build-pointer.sh
       - name: Exercise actual desktop in a network-isolated container
@@ -112,7 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [pending, persistence, connection, initial, multi-peer, service-traffic, stopped-persistence, approval]
+        scenario: [pending, persistence, connection, initial, multi-peer, service-traffic, stopped-persistence, approval, ipn-watch]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -140,6 +144,8 @@ jobs:
           bash -n tests/tailscale/gui-actions.sh
           bash -n tests/tailscale/service-traffic.sh
           bash -n tests/tailscale/stopped-persistence.sh
+          bash -n tests/tailscale/approval.sh
+          bash -n tests/tailscale/ipn-watch.sh
           bash -n tests/wayland/session.sh
           bash -n tests/wayland/build-pointer.sh
       - name: Run two official daemons in a network-isolated container

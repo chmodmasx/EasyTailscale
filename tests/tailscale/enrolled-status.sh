@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 control="$(realpath "$1")"
 desktop_mode="${2:-}"
-case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -37,6 +37,7 @@ install -m 0755 "$control" "$work/testcontrol"
 install -m 0644 tests/tailscale/service-traffic.sh "$work/service-traffic.sh"
 install -m 0644 tests/tailscale/stopped-persistence.sh "$work/stopped-persistence.sh"
 install -m 0644 tests/tailscale/approval.sh "$work/approval.sh"
+install -m 0644 tests/tailscale/ipn-watch.sh "$work/ipn-watch.sh"
 docker pull "$upstream"
 docker pull "$runtime"
 if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial ]]; then
@@ -93,6 +94,7 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
   --mount "type=bind,src=$work/service-traffic.sh,dst=/usr/local/bin/service-traffic.sh,readonly" \
   --mount "type=bind,src=$work/stopped-persistence.sh,dst=/usr/local/bin/stopped-persistence.sh,readonly" \
   --mount "type=bind,src=$work/approval.sh,dst=/usr/local/bin/approval.sh,readonly" \
+  --mount "type=bind,src=$work/ipn-watch.sh,dst=/usr/local/bin/ipn-watch.sh,readonly" \
   --mount "type=bind,src=$work/adapter-tests,dst=/usr/local/bin/adapter-tests,readonly" \
   "${extra_mounts[@]}" \
   --entrypoint /bin/bash "$runtime" -ec '
@@ -240,6 +242,11 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
     for i in $(seq 1 50); do
       if setpriv --reuid=nobody --regid=nogroup --clear-groups -- /usr/local/bin/adapter-tests --ignored --exact enrolled_inventory --nocapture >/tmp/result.log 2>&1; then
         cat /tmp/result.log
+        if [[ "$EASY_FIXTURE_MODE" == ipn-watch ]]; then
+          source /usr/local/bin/ipn-watch.sh
+          ipn_watch_gate
+          exit 0
+        fi
         if [[ "$EASY_FIXTURE_MODE" == stopped-persistence ]]; then
           source /usr/local/bin/stopped-persistence.sh
           stopped_persistence_gate

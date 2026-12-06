@@ -20,6 +20,8 @@ import (
 func main() {
 	if len(os.Args) != 1 {
 		switch {
+		case len(os.Args) == 2 && os.Args[1] == "ipn-watch":
+			os.Exit(fixtureWatchIPN())
 		case len(os.Args) == 2 && os.Args[1] == "service":
 			fixtureService()
 			return
