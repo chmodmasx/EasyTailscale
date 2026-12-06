@@ -23,6 +23,10 @@ pub(crate) fn invoke_cli(
     timeout: Duration,
     limit: usize,
 ) -> Result<Vec<u8>, BackendError> {
+    read(trusted_cli()?, args, timeout, limit)
+}
+
+pub(crate) fn trusted_cli() -> Result<&'static Path, BackendError> {
     let path = Path::new("/usr/bin/tailscale");
     let metadata = path.metadata().map_err(|error| match error.kind() {
         io::ErrorKind::NotFound => BackendError::Missing,
@@ -32,7 +36,7 @@ pub(crate) fn invoke_cli(
     if !metadata.is_file() || metadata.uid() != 0 || metadata.mode() & 0o022 != 0 {
         return Err(BackendError::Unsupported);
     }
-    read(path, args, timeout, limit)
+    Ok(path)
 }
 
 fn read(

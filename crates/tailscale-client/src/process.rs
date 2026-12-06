@@ -51,6 +51,31 @@ pub(crate) fn stream(
     args: &[&str],
     timeout: Duration,
     limit: usize,
+    cancelled: impl FnMut() -> bool,
+    consume: impl FnMut(&[u8]) -> Result<(), BackendError>,
+) -> ProcessEnd {
+    stream_inner(program, args, timeout, limit, false, cancelled, consume)
+}
+
+/// Blocking reads with a short timeout for cancellation/deadline checks.
+/// Idle streams do not use the finite-command five-millisecond sleep loop.
+pub(crate) fn stream_waiting(
+    program: &Path,
+    args: &[&str],
+    timeout: Duration,
+    limit: usize,
+    cancelled: impl FnMut() -> bool,
+    consume: impl FnMut(&[u8]) -> Result<(), BackendError>,
+) -> ProcessEnd {
+    stream_inner(program, args, timeout, limit, true, cancelled, consume)
+}
+
+fn stream_inner(
+    program: &Path,
+    args: &[&str],
+    timeout: Duration,
+    limit: usize,
+    waiting: bool,
     mut cancelled: impl FnMut() -> bool,
     mut consume: impl FnMut(&[u8]) -> Result<(), BackendError>,
 ) -> ProcessEnd {
@@ -60,7 +85,12 @@ pub(crate) fn stream(
     let Ok((mut reader, writer)) = UnixStream::pair() else {
         return ProcessEnd::NotStarted(BackendError::Unavailable);
     };
-    if reader.set_nonblocking(true).is_err() {
+    let configured = if waiting {
+        reader.set_read_timeout(Some(Duration::from_millis(250)))
+    } else {
+        reader.set_nonblocking(true)
+    };
+    if configured.is_err() {
         return ProcessEnd::NotStarted(BackendError::Unavailable);
     }
     let child = Command::new(program)
@@ -110,7 +140,9 @@ pub(crate) fn stream(
                     Err(error)
                         if matches!(
                             error.kind(),
-                            io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                            io::ErrorKind::WouldBlock
+                                | io::ErrorKind::Interrupted
+                                | io::ErrorKind::TimedOut
                         ) => {}
                     Err(_) => return Err(BackendError::Unavailable),
                 }
@@ -136,7 +168,9 @@ pub(crate) fn stream(
                     };
                 }
             }
-            thread::sleep(Duration::from_millis(5));
+            if !waiting || eof {
+                thread::sleep(Duration::from_millis(5));
+            }
         }
     })();
     if child.terminate() {
@@ -226,6 +260,38 @@ mod tests {
             |_| Ok(()),
         );
         assert_eq!(end, ProcessEnd::Reaped(Err(BackendError::Timeout)));
+    }
+
+    #[test]
+    fn waiting_stream_cancellation_reaps_idle_child() {
+        let start = Instant::now();
+        let end = stream_waiting(
+            Path::new("/usr/bin/sleep"),
+            &["10"],
+            Duration::from_secs(3),
+            16,
+            || start.elapsed() >= Duration::from_millis(50),
+            |_| panic!("no output expected"),
+        );
+        assert_eq!(end, ProcessEnd::Reaped(Err(BackendError::Cancelled)));
+    }
+
+    #[test]
+    fn waiting_stream_drains_and_reaps() {
+        let mut output = Vec::new();
+        let end = stream_waiting(
+            Path::new("/usr/bin/printf"),
+            &["synthetic"],
+            Duration::from_secs(2),
+            16,
+            || false,
+            |chunk| {
+                output.extend_from_slice(chunk);
+                Ok(())
+            },
+        );
+        assert_eq!(end, ProcessEnd::Reaped(Ok(())));
+        assert_eq!(output, b"synthetic");
     }
 
     #[test]

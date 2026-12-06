@@ -270,3 +270,42 @@ fn approval_observes_running() {
     assert!(inventory.peers.is_empty());
     println!("Actual approved daemon Running; identified local inventory recovered");
 }
+
+#[test]
+#[ignore = "requires isolated external IPN transition fixture"]
+fn rust_ipn_observes_external_changes() {
+    use easy_tailscale_tailscale_client::{IpnSignal, IpnWatchEnd, watch_ipn};
+
+    let expected = [
+        BackendState::Running,
+        BackendState::Stopped,
+        BackendState::Running,
+    ];
+    let markers = ["initial-running", "observed-stopped", "observed-running"];
+    let mut phase = 0;
+    let end = watch_ipn(
+        || false,
+        |signal| {
+            let IpnSignal::State(state) = signal else {
+                return Ok(());
+            };
+            if phase == expected.len() {
+                return Ok(());
+            }
+            if state == expected[phase] {
+                println!("IPN_GATE: {}", markers[phase]);
+                phase += 1;
+                return Ok(());
+            }
+            if (phase == 1 && state == BackendState::Running)
+                || (phase == 2 && matches!(state, BackendState::Stopped | BackendState::Starting))
+            {
+                return Ok(());
+            }
+            Err(BackendError::MalformedResponse)
+        },
+    );
+    assert_eq!(phase, expected.len(), "IPN_GATE: incomplete-state-sequence");
+    assert_eq!(end, IpnWatchEnd::Closed, "IPN_GATE: unexpected-stream-end");
+    println!("IPN_GATE: stream-closed");
+}

@@ -40,3 +40,8 @@ pub use pending_authorization::decode_pending_authorization;
 mod local_intent;
 #[cfg(all(feature = "cli", target_os = "linux"))]
 pub use local_intent::{LocalIntent, LocalIntentError, request_local_intent};
+
+#[cfg(all(feature = "cli", target_os = "linux"))]
+mod ipn_watch;
+#[cfg(all(feature = "cli", target_os = "linux"))]
+pub use ipn_watch::{IpnSignal, IpnWatchEnd, watch_ipn};

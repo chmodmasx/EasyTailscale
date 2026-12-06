@@ -6,7 +6,11 @@ ipn_watch_gate() {
   local watch_pid
   # No operator permission is granted to the observer.
   "${unpriv[@]}" /usr/local/bin/adapter-tests --ignored --exact local_intent_denied --nocapture || failure ipn-readonly-precondition
-  "${unpriv[@]}" /usr/local/bin/testcontrol ipn-watch >"$watch_log" 2>&1 &
+  if [[ "$EASY_FIXTURE_MODE" == ipn-rust ]]; then
+    "${unpriv[@]}" /usr/local/bin/adapter-tests --ignored --exact rust_ipn_observes_external_changes --nocapture >"$watch_log" 2>&1 &
+  else
+    "${unpriv[@]}" /usr/local/bin/testcontrol ipn-watch >"$watch_log" 2>&1 &
+  fi
   watch_pid=$!
 
   await_ipn_marker() {
@@ -17,12 +21,12 @@ ipn_watch_gate() {
         echo "IPN_GATE: $marker"
         return 0
       fi
-      if grep -Eq '^IPN_GATE: (subscribe-failed|stream-failed|missing-initial-state|unexpected-state|disconnect-timeout)$' "$watch_log"; then
+      if grep -Eq '^IPN_GATE: (subscribe-failed|stream-failed|missing-initial-state|unexpected-state|disconnect-timeout|incomplete-state-sequence|unexpected-stream-end)$' "$watch_log"; then
         break
       fi
       sleep 0.2
     done
-    grep -E '^IPN_GATE: (subscribe-failed|stream-failed|missing-initial-state|unexpected-state|disconnect-timeout)$' "$watch_log" || true
+    grep -E '^IPN_GATE: (subscribe-failed|stream-failed|missing-initial-state|unexpected-state|disconnect-timeout|incomplete-state-sequence|unexpected-stream-end)$' "$watch_log" || true
     return 1
   }
 
