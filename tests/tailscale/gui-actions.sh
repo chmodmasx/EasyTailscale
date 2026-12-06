@@ -87,6 +87,12 @@ open_confirmation() {
 # Select the explicit Light theme in the fixed sidebar, then move the pointer
 # away from the buttons so hover styling does not affect their detection.
 mouse_click 60 466
+if [[ "$action_mode" == ipn-recovery ]]; then
+  source /usr/local/bin/gui-ipn.sh
+  source /usr/local/bin/gui-ipn-recovery.sh
+  gui_ipn_recovery_gate
+  return 0
+fi
 if [[ "$action_mode" == ipn ]]; then
   source /usr/local/bin/gui-ipn.sh
   gui_ipn_gate

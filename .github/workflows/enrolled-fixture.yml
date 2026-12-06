@@ -49,6 +49,8 @@ jobs:
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
           bash -n tests/tailscale/gui-ipn.sh
+          bash -n tests/tailscale/gui-ipn-recovery.sh
+          bash -n tests/tailscale/ipn-recovery-fixture.sh
           bash -n tests/tailscale/service-traffic.sh
           bash -n tests/tailscale/stopped-persistence.sh
           bash -n tests/tailscale/approval.sh
@@ -63,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [desktop, desktop-initial, desktop-ipn]
+        scenario: [desktop, desktop-initial, desktop-ipn, desktop-ipn-recovery]
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -96,6 +98,8 @@ jobs:
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
           bash -n tests/tailscale/gui-ipn.sh
+          bash -n tests/tailscale/gui-ipn-recovery.sh
+          bash -n tests/tailscale/ipn-recovery-fixture.sh
           bash -n tests/tailscale/service-traffic.sh
           bash -n tests/tailscale/stopped-persistence.sh
           bash -n tests/tailscale/approval.sh
@@ -145,6 +149,8 @@ jobs:
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
           bash -n tests/tailscale/gui-ipn.sh
+          bash -n tests/tailscale/gui-ipn-recovery.sh
+          bash -n tests/tailscale/ipn-recovery-fixture.sh
           bash -n tests/tailscale/service-traffic.sh
           bash -n tests/tailscale/stopped-persistence.sh
           bash -n tests/tailscale/approval.sh
