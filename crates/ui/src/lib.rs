@@ -33,3 +33,6 @@ mod enrollment_observation;
 
 #[cfg(feature = "desktop")]
 pub use enrollment_observation::EnrollmentObservation;
+
+/// Toolkit-independent IPN lifecycle and refresh scheduling policy.
+pub mod observation_schedule;
