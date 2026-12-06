@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 const MIN_REFRESH_INTERVAL: Duration = Duration::from_millis(500);
 const STABLE_WINDOW: Duration = Duration::from_secs(15);
 const MAX_BACKOFF_SECONDS: u64 = 30;
+const HEALTHY_SAFETY_INTERVAL: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WatchId(u64);
@@ -37,6 +38,8 @@ pub struct ObservationSchedule {
     failures: u32,
     dirty: bool,
     next_refresh: Instant,
+    last_safety: Instant,
+    observed_signal: bool,
 }
 
 impl ObservationSchedule {
@@ -48,6 +51,8 @@ impl ObservationSchedule {
             failures: 0,
             dirty: false,
             next_refresh: now,
+            last_safety: now,
+            observed_signal: false,
         }
     }
 
@@ -58,6 +63,7 @@ impl ObservationSchedule {
         self.generation = self.generation.checked_add(1)?;
         let id = WatchId(self.generation);
         self.watch = Watch::Active { id, started: now };
+        self.observed_signal = false;
         Some(id)
     }
 
@@ -68,6 +74,7 @@ impl ObservationSchedule {
             return false;
         }
         self.dirty = true;
+        self.observed_signal = true;
         true
     }
 
@@ -86,6 +93,7 @@ impl ObservationSchedule {
             return false;
         }
         self.dirty = true;
+        self.observed_signal = false;
         self.watch = match exit {
             WatchExit::Unsupported | WatchExit::Cancelled => Watch::Disabled,
             WatchExit::Unconfirmed => Watch::Unconfirmed,
@@ -111,6 +119,21 @@ impl ObservationSchedule {
         }
         self.dirty = false;
         self.next_refresh = now + MIN_REFRESH_INTERVAL;
+        true
+    }
+
+    /// Called on the existing five-second clock with the Devices gate open.
+    /// A received signal is not proof of liveness between notifications.
+    pub fn take_safety_read(&mut self, now: Instant, allowed: bool) -> bool {
+        if !allowed {
+            return false;
+        }
+        if self.observed_signal
+            && now.saturating_duration_since(self.last_safety) < HEALTHY_SAFETY_INTERVAL
+        {
+            return false;
+        }
+        self.last_safety = now;
         true
     }
 
@@ -195,6 +218,27 @@ mod tests {
         assert!(!schedule.take_refresh(later, true));
         assert!(schedule.signal(second));
         assert!(schedule.take_refresh(later, true));
+    }
+
+    #[test]
+    fn safety_poll_slows_only_after_current_watch_signal() {
+        let now = Instant::now();
+        let mut schedule = ObservationSchedule::new(now);
+        let id = schedule.begin_watch(now).unwrap();
+        let tick = now + Duration::from_secs(5);
+        assert!(schedule.take_safety_read(tick, true));
+        assert!(schedule.signal(id));
+        let due = tick + HEALTHY_SAFETY_INTERVAL;
+        assert!(!schedule.take_safety_read(due - Duration::from_secs(1), true));
+        assert!(!schedule.take_safety_read(due, false));
+        assert!(schedule.take_safety_read(due, true));
+        assert!(schedule.finish_watch(id, WatchExit::Closed, due));
+        assert!(schedule.take_safety_read(due + Duration::from_secs(5), true));
+        let next = schedule.begin_watch(due + Duration::from_secs(5)).unwrap();
+        assert!(!schedule.signal(id));
+        assert!(schedule.take_safety_read(due + Duration::from_secs(10), true));
+        assert!(schedule.signal(next));
+        assert!(!schedule.take_safety_read(due + Duration::from_secs(15), true));
     }
 
     #[test]

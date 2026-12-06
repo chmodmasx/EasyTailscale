@@ -156,7 +156,19 @@ fn update(
             if state.page == model::Page::Enrollment {
                 crate::enrollment_observation::read_task(state, enrollment)
             } else {
-                read_task(state, probe, true)
+                let allowed = state.can_event_read();
+                let due = state
+                    .ipn
+                    .as_mut()
+                    .is_none_or(|runtime| runtime.take_safety_read(allowed));
+                if due {
+                    if state.ipn.is_some() {
+                        eprintln!("IPN_DESKTOP: safety-read");
+                    }
+                    read_task(state, probe, true)
+                } else {
+                    Task::none()
+                }
             },
             crate::refresh_clock::next_tick(),
         ]);
@@ -221,6 +233,7 @@ fn update_with_events(
         .as_mut()
         .is_some_and(|runtime| runtime.take_refresh(allowed));
     let observation = if requested {
+        eprintln!("IPN_DESKTOP: event-read");
         if state.page == model::Page::Enrollment {
             crate::enrollment_observation::read_task(state, enrollment)
         } else {

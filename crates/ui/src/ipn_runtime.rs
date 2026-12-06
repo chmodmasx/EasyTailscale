@@ -79,14 +79,9 @@ impl Runtime {
         let thread = std::thread::Builder::new()
             .name("ipn-observer".into())
             .spawn(move || {
-                let exit = probe(
-                    &mut || worker_cancel.load(Ordering::Acquire),
-                    &mut || {
-                        worker_wake.notify(|| {
-                            tx.try_send(()).map_err(|_| BackendError::Cancelled)
-                        })
-                    },
-                );
+                let exit = probe(&mut || worker_cancel.load(Ordering::Acquire), &mut || {
+                    worker_wake.notify(|| tx.try_send(()).map_err(|_| BackendError::Cancelled))
+                });
                 drop(tx);
                 let _ = done_tx.send(exit);
             });
@@ -126,6 +121,10 @@ impl Runtime {
         // The worker owner joins before releasing the scheduling gate.
         self.worker = None;
         self.schedule.finish_watch(id, exit, Instant::now());
+    }
+
+    pub fn take_safety_read(&mut self, allowed: bool) -> bool {
+        self.schedule.take_safety_read(Instant::now(), allowed)
     }
 
     pub fn take_refresh(&mut self, allowed: bool) -> bool {
