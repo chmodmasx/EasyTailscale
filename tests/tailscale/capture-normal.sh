@@ -14,6 +14,8 @@ cleanup() {
   stop_wayland
 }
 trap cleanup EXIT
+# Let the recovery supervisor request cleanup as the same unprivileged UID.
+if [[ "$action_mode" == ipn-recovery ]]; then trap 'exit 143' TERM; fi
 test -r /usr/local/bin/easy-tailscale-app
 test -x /usr/local/bin/easy-tailscale-app
 ldd /usr/local/bin/easy-tailscale-app > /tmp/desktop-ldd.log

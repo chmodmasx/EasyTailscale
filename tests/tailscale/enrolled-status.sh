@@ -148,7 +148,7 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
     echo "Both isolated daemon sockets ready"
     failure() {
       echo "Fixture stage failed: $1" >&2
-      /usr/bin/tailscale status --json --peers=false 2>/dev/null | grep -oE '"'"'"BackendState":[[:space:]]*"(NoState|NeedsLogin|NeedsMachineAuth|Stopped|Starting|Running)"'"'"' || true
+      timeout 5s /usr/bin/tailscale status --json --peers=false 2>/dev/null | grep -oE '"'"'"BackendState":[[:space:]]*"(NoState|NeedsLogin|NeedsMachineAuth|Stopped|Starting|Running)"'"'"' || true
       for file in /tmp/a.log /tmp/b.log /tmp/c.log /tmp/d.log /tmp/control.log /tmp/up-a.log /tmp/up-b.log /tmp/up-c.log /tmp/up-d.log; do
         [[ -f "$file" ]] || continue
         # Only fixed diagnostic categories; never print raw logs.

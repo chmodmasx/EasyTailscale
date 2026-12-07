@@ -1,20 +1,65 @@
 #!/usr/bin/env bash
 # Root side of the disposable recovery scenario. Only the supervisor stops
 # or starts its own daemon. The GUI runs as nobody throughout.
+recovery_gui_pid=""
+recovery_gui_signal() {
+  local signal="$1"
+  # Root can signal the child before setpriv changes UID; afterwards use
+  # the same UID instead of adding CAP_KILL to the container.
+  kill -s "$signal" "$recovery_gui_pid" 2>/dev/null ||
+    setpriv --reuid=nobody --regid=nogroup --clear-groups -- \
+      /bin/bash -c 'kill -s "$1" "$2"' recovery-kill "$signal" "$recovery_gui_pid" 2>/dev/null
+}
+recovery_gui_alive() {
+  [[ -n "$recovery_gui_pid" ]] &&
+    jobs -p | grep -Fxq "$recovery_gui_pid" && recovery_gui_signal 0
+}
+stop_recovery_gui() {
+  [[ -n "$recovery_gui_pid" ]] || return 0
+  if recovery_gui_alive; then
+    recovery_gui_signal TERM || true
+    for _ in $(seq 1 50); do
+      recovery_gui_alive || break
+      sleep 0.1
+    done
+    if recovery_gui_alive; then
+      recovery_gui_signal KILL || return 1
+    fi
+  fi
+  wait "$recovery_gui_pid" 2>/dev/null || true
+  recovery_gui_pid=""
+}
+cleanup_recovery_fixture() {
+  local result=$?
+  trap - EXIT
+  stop_recovery_gui || result=1
+  # Track the current daemon PID, including after restart.
+  kill "$a" "$b" "$control" 2>/dev/null || true
+  wait "$a" "$b" "$control" 2>/dev/null || true
+  exit "$result"
+}
 ipn_recovery_fixture() {
   local -a unpriv=(setpriv --reuid=nobody --regid=nogroup --clear-groups --)
   local log=/tmp/ipn-recovery-gate.log
-  local before after gui_pid ready
+  local before after ready
   install -d -m 0755 /tmp/ipn-recovery-supervisor
-  # Track the current daemon PID, including after restart.
-  trap 'kill "$a" "$b" "$control" 2>/dev/null || true; wait "$a" "$b" "$control" 2>/dev/null || true' EXIT
+  trap cleanup_recovery_fixture EXIT
   /usr/bin/tailscale set --operator=nobody >/tmp/ipn-gui-operator.log 2>&1 || failure recovery-operator
   before="$(/usr/bin/tailscale status --json --peers=false | jq -er '.Self.ID | select(type == "string" and startswith("TESTCTRL"))')" || failure recovery-identity-before
   test -s "$state_a" || failure recovery-state-file
   "${unpriv[@]}" mkdir -p /tmp/desktop-home
   "${unpriv[@]}" env HOME=/tmp/desktop-home bash /usr/local/bin/capture-normal.sh /evidence/07-ipn-recovery.png ipn-recovery >"$log" 2>&1 &
-  gui_pid=$!
+  recovery_gui_pid=$!
 
+  recovery_diagnostics() {
+    local marker count
+    # Fixed categories only, never raw daemon or desktop logs.
+    grep -E '^IPN_RECOVERY: [a-z0-9-]+$|^GUI_ACTION_FAIL: [a-z0-9-]+$' "$log" || true
+    for marker in watch-ready watch-ended status-unavailable event-read safety-read; do
+      count="$(grep -Fxc "IPN_DESKTOP: $marker" /tmp/desktop.log 2>/dev/null || true)"
+      printf 'IPN_RECOVERY diagnostic %s: %s\n' "$marker" "${count:-0}"
+    done
+  }
   await_recovery_marker() {
     local marker="$1"
     for _ in $(seq 1 180); do
@@ -22,17 +67,20 @@ ipn_recovery_fixture() {
         echo "IPN_RECOVERY: $marker"
         return 0
       fi
-      if grep -q '^GUI_ACTION_FAIL:' "$log" || ! kill -0 "$gui_pid" 2>/dev/null; then
-        grep -E '^GUI_ACTION_FAIL: [a-z0-9-]+$' "$log" || true
+      if grep -q '^GUI_ACTION_FAIL:' "$log"; then
+        echo 'IPN_RECOVERY supervisor: gui-action-failed'
+        recovery_diagnostics
+        return 1
+      fi
+      if ! recovery_gui_alive; then
+        echo 'IPN_RECOVERY supervisor: gui-not-alive'
+        recovery_diagnostics
         return 1
       fi
       sleep 0.25
     done
-    # Fixed categories only, never raw daemon or desktop logs.
-    grep -E '^IPN_RECOVERY: [a-z0-9-]+$|^GUI_ACTION_FAIL: [a-z0-9-]+$' "$log" || true
-    for marker in watch-ready watch-ended status-unavailable event-read safety-read; do
-      printf 'IPN_RECOVERY diagnostic %s: %s\n' "$marker" "$(grep -Fxc "IPN_DESKTOP: $marker" /tmp/desktop.log 2>/dev/null || true)"
-    done
+    echo 'IPN_RECOVERY supervisor: marker-timeout'
+    recovery_diagnostics
     return 1
   }
 
@@ -60,7 +108,8 @@ ipn_recovery_fixture() {
   install -m 0644 /dev/null /tmp/ipn-recovery-supervisor/verified
   await_recovery_marker new-observer-running || failure recovery-new-watch
   # The unprivileged GUI verifies post-restart events and normal close.
-  wait "$gui_pid" || { grep -E '^GUI_ACTION_FAIL: [a-z0-9-]+$' "$log" || true; failure recovery-gui; }
+  wait "$recovery_gui_pid" || { recovery_diagnostics; failure recovery-gui; }
+  recovery_gui_pid=""
   grep -Fx "IPN GUI: external Stopped rendered after event read, no safety poll" "$log"
   grep -Fx "IPN GUI: external Running rendered after event read, no safety poll" "$log"
   grep -Fx "IPN GUI: graceful close reaped original observer" "$log"
