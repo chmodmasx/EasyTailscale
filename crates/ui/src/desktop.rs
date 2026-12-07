@@ -213,6 +213,9 @@ fn update_with_events(
     action: ActionProbe,
 ) -> Task<Message> {
     let tick = matches!(message, Message::AutoRefresh);
+    if state.ipn.is_some() && state.reading && matches!(&message, Message::StatusRead(Err(_))) {
+        eprintln!("IPN_DESKTOP: status-unavailable");
+    }
     match &message {
         Message::IpnSignal(id) => {
             if let Some(runtime) = &mut state.ipn {

@@ -4,21 +4,25 @@ gui_ipn_recovery_gate() {
   await_daemon Running
   wait_buttons 2
   local x y initial_width refresh_width old_watch new_watch found width
-  local event_before safety_before offline=false recovered=false
+  local event_before safety_before unavailable_before ready_before offline=false recovered=false
   read -r x y initial_width <<< "${buttons[1]}"
   read -r x y refresh_width <<< "${buttons[0]}"
   old_watch="$(watch_children)"
   [[ "$old_watch" =~ ^[0-9]+$ ]] || gui_fail recovery-single-initial-watch
   [[ "$(ipn_count event-read)" -gt 0 ]] || gui_fail recovery-initial-event
   safety_before="$(ipn_count safety-read)"
+  unavailable_before="$(ipn_count status-unavailable)"
+  ready_before="$(ipn_count watch-ready)"
   capture_frame "${output%.png}-before.png"
   echo "IPN_RECOVERY: ready-to-stop"
 
-  # A missing action button alone is insufficient: require an enabled
-  # Refresh, daemon unavailable, old observer gone and actual fallback tick.
-  for _ in $(seq 1 100); do
-    if [[ ! -e "/proc/$old_watch" ]] &&
-       ! /usr/bin/tailscale status --json --peers=false >/dev/null 2>&1 &&
+  # The root supervisor independently confirms actual daemon exit.
+  # Never run an unbounded CLI query against the absent daemon here.
+  for _ in $(seq 1 150); do
+    kill -0 "$pid" || gui_fail recovery-app-exited-offline
+    if [[ -f /tmp/ipn-recovery-supervisor/stopped ]] &&
+       [[ ! -e "/proc/$old_watch" ]] &&
+       [[ "$(ipn_count status-unavailable)" -gt "$unavailable_before" ]] &&
        [[ "$(ipn_count safety-read)" -gt "$safety_before" ]] &&
        found="$(find_buttons)"; then
       mapfile -t buttons <<< "$found"
@@ -32,7 +36,13 @@ gui_ipn_recovery_gate() {
     fi
     sleep 0.2
   done
-  [[ "$offline" == true ]] || gui_fail recovery-fallback-not-rendered
+  if [[ "$offline" != true ]]; then
+    [[ -f /tmp/ipn-recovery-supervisor/stopped ]] || gui_fail recovery-daemon-not-stopped
+    [[ ! -e "/proc/$old_watch" ]] || gui_fail recovery-old-watch-present
+    [[ "$(ipn_count status-unavailable)" -gt "$unavailable_before" ]] || gui_fail recovery-no-failed-read
+    [[ "$(ipn_count safety-read)" -gt "$safety_before" ]] || gui_fail recovery-no-fallback-read
+    gui_fail recovery-fallback-not-rendered
+  fi
   capture_frame "${output%.png}-unavailable.png"
   event_before="$(ipn_count event-read)"
   echo "IPN_RECOVERY: unavailable-and-fallback"
@@ -45,7 +55,8 @@ gui_ipn_recovery_gate() {
     if [[ "$new_watch" =~ ^[0-9]+$ && "$new_watch" != "$old_watch" ]] &&
        [[ ! -e "/proc/$old_watch" ]] &&
        [[ "$(ipn_count event-read)" -gt "$event_before" ]] &&
-       [[ "$(daemon_state || true)" == Running ]] &&
+       [[ "$(ipn_count watch-ready)" -gt "$ready_before" ]] &&
+       [[ -f /tmp/ipn-recovery-supervisor/verified ]] &&
        found="$(find_buttons)"; then
       mapfile -t buttons <<< "$found"
       if [[ -n "$found" && "${#buttons[@]}" == 2 ]]; then

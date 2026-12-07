@@ -36,6 +36,7 @@ struct Worker {
     cancel: Arc<AtomicBool>,
     wake: Arc<Wake>,
     thread: Option<JoinHandle<()>>,
+    ready: bool,
 }
 
 impl Drop for Worker {
@@ -95,6 +96,7 @@ impl Runtime {
             cancel,
             wake,
             thread: Some(thread),
+            ready: false,
         });
         Task::batch([
             Task::run(rx, move |()| Message::IpnSignal(id)),
@@ -106,11 +108,14 @@ impl Runtime {
     }
 
     pub fn signal(&mut self, id: WatchId) {
-        if let Some(worker) = self.worker.as_ref().filter(|worker| worker.id == id) {
+        if let Some(worker) = self.worker.as_mut().filter(|worker| worker.id == id) {
             // A notification arriving before this acknowledgement is covered
             // by the dirty bit; one arriving after it sends a new wake.
             worker.wake.acknowledge();
-            self.schedule.signal(id);
+            if self.schedule.signal(id) && !worker.ready {
+                worker.ready = true;
+                eprintln!("IPN_DESKTOP: watch-ready");
+            }
         }
     }
 
@@ -120,7 +125,9 @@ impl Runtime {
         }
         // The worker owner joins before releasing the scheduling gate.
         self.worker = None;
-        self.schedule.finish_watch(id, exit, Instant::now());
+        if self.schedule.finish_watch(id, exit, Instant::now()) {
+            eprintln!("IPN_DESKTOP: watch-ended");
+        }
     }
 
     pub fn take_safety_read(&mut self, allowed: bool) -> bool {
