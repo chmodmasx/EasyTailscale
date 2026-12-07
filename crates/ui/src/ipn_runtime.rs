@@ -138,8 +138,14 @@ impl Runtime {
         self.schedule.take_device_read(Instant::now(), allowed)
     }
 
-    pub fn finish_device_read(&mut self) {
-        self.schedule.finish_device_read();
+    pub fn finish_device_read(&mut self, failed: bool) {
+        if self.schedule.finish_device_read(Instant::now(), failed) {
+            if failed {
+                eprintln!("IPN_DESKTOP: safety-unavailable");
+            } else {
+                eprintln!("IPN_DESKTOP: safety-completed");
+            }
+        }
     }
 
     pub fn take_refresh(&mut self, allowed: bool) -> bool {

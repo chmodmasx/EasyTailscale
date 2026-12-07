@@ -55,7 +55,7 @@ ipn_recovery_fixture() {
     local marker count
     # Fixed categories only, never raw daemon or desktop logs.
     grep -E '^IPN_RECOVERY: [a-z0-9-]+$|^GUI_ACTION_FAIL: [a-z0-9-]+$' "$log" || true
-    for marker in watch-ready watch-ended status-unavailable event-read safety-read; do
+    for marker in watch-ready watch-ended status-unavailable event-read safety-read safety-unavailable safety-completed; do
       count="$(grep -Fxc "IPN_DESKTOP: $marker" /tmp/desktop.log 2>/dev/null || true)"
       printf 'IPN_RECOVERY diagnostic %s: %s\n' "$marker" "${count:-0}"
     done

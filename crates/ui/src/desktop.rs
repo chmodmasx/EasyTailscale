@@ -207,8 +207,9 @@ fn update_with_events(
     let tick = matches!(message, Message::AutoRefresh);
     if state.reading && matches!(&message, Message::StatusRead(_)) {
         if let Some(runtime) = &mut state.ipn {
-            runtime.finish_device_read();
-            if matches!(&message, Message::StatusRead(Err(_))) {
+            let failed = matches!(&message, Message::StatusRead(Err(_)));
+            runtime.finish_device_read(failed);
+            if failed {
                 eprintln!("IPN_DESKTOP: status-unavailable");
             }
         }

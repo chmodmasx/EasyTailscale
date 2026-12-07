@@ -4,13 +4,15 @@ gui_ipn_recovery_gate() {
   await_daemon Running
   wait_buttons 2
   local x y initial_width refresh_width old_watch new_watch found width
-  local event_before safety_before unavailable_before ready_before offline=false recovered=false
+  local event_before safety_before safety_failed_before unavailable_before ready_before
+  local offline=false recovered=false
   read -r x y initial_width <<< "${buttons[1]}"
   read -r x y refresh_width <<< "${buttons[0]}"
   old_watch="$(watch_children)"
   [[ "$old_watch" =~ ^[0-9]+$ ]] || gui_fail recovery-single-initial-watch
   [[ "$(ipn_count event-read)" -gt 0 ]] || gui_fail recovery-initial-event
   safety_before="$(ipn_count safety-read)"
+  safety_failed_before="$(ipn_count safety-unavailable)"
   unavailable_before="$(ipn_count status-unavailable)"
   ready_before="$(ipn_count watch-ready)"
   capture_frame "${output%.png}-before.png"
@@ -24,6 +26,7 @@ gui_ipn_recovery_gate() {
        [[ ! -e "/proc/$old_watch" ]] &&
        [[ "$(ipn_count status-unavailable)" -gt "$unavailable_before" ]] &&
        [[ "$(ipn_count safety-read)" -gt "$safety_before" ]] &&
+       [[ "$(ipn_count safety-unavailable)" -gt "$safety_failed_before" ]] &&
        found="$(find_buttons)"; then
       mapfile -t buttons <<< "$found"
       if [[ -n "$found" && "${#buttons[@]}" == 1 ]]; then
@@ -41,6 +44,7 @@ gui_ipn_recovery_gate() {
     [[ ! -e "/proc/$old_watch" ]] || gui_fail recovery-old-watch-present
     [[ "$(ipn_count status-unavailable)" -gt "$unavailable_before" ]] || gui_fail recovery-no-failed-read
     [[ "$(ipn_count safety-read)" -gt "$safety_before" ]] || gui_fail recovery-no-fallback-read
+    [[ "$(ipn_count safety-unavailable)" -gt "$safety_failed_before" ]] || gui_fail recovery-no-failed-fallback
     gui_fail recovery-fallback-not-rendered
   fi
   capture_frame "${output%.png}-unavailable.png"
