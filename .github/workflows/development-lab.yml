@@ -1,0 +1,94 @@
+name: Development lab
+
+on:
+  push:
+    branches: ['development/wayland-only']
+    paths:
+      - '.github/workflows/development-lab.yml'
+      - 'tests/development-lab/**'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Focused lab task
+        type: choice
+        required: true
+        default: core
+        options: [format, core, desktop, recovery, kvm]
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    if: github.ref == 'refs/heads/development/wayland-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Select fixed lab task
+        id: select
+        env:
+          DISPATCH_MODE: ${{ inputs.mode }}
+        run: |
+          mode="$DISPATCH_MODE"
+          if [[ -z "$mode" ]]; then
+            mode="$(cat tests/development-lab/request.txt)"
+          fi
+          case "$mode" in
+            format|core|desktop|recovery|kvm) ;;
+            *) echo "Unknown lab task" >&2; exit 2 ;;
+          esac
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/development-lab"
+          printf 'Commit: %s\nMode: %s\n' "$GITHUB_SHA" "$mode" > "$RUNNER_TEMP/development-lab/context.txt"
+          printf '### Development lab: %s\nCommit: `%s`\n' "$mode" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install pinned Rust
+        if: steps.select.outputs.mode != 'kvm'
+        run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - name: Cache public Cargo dependencies
+        if: steps.select.outputs.mode == 'desktop' || steps.select.outputs.mode == 'recovery'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: lab-cargo-${{ runner.os }}-${{ runner.arch }}-1.88.0-${{ hashFiles('Cargo.lock') }}
+      - name: Install native build dependencies
+        if: steps.select.outputs.mode == 'desktop' || steps.select.outputs.mode == 'recovery'
+        run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev
+      - name: Checkout exact upstream fixture source
+        if: steps.select.outputs.mode == 'recovery'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: tailscale/tailscale
+          ref: cbc74fe48ef1b1649f69a4d9a602319427e25102
+          path: upstream-test-source
+          persist-credentials: false
+      - name: Build isolated upstream testcontrol wrapper
+        if: steps.select.outputs.mode == 'recovery'
+        run: |
+          python3 tests/tailscale/testcontrol/prepare.py upstream-test-source
+          mkdir -p upstream-test-source/cmd/easy-fixture
+          cp tests/tailscale/testcontrol/*.go upstream-test-source/cmd/easy-fixture/
+          cd upstream-test-source
+          GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0 go build -o "$RUNNER_TEMP/easy-fixture" ./cmd/easy-fixture
+      - name: Run selected lab task
+        env:
+          LAB_MODE: ${{ steps.select.outputs.mode }}
+        run: bash tests/development-lab/run.sh "$LAB_MODE"
+      - name: Upload lab evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: development-lab-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/development-lab/
+            ${{ runner.temp }}/live-desktop-evidence/*.png
+          if-no-files-found: warn
+          retention-days: 7
