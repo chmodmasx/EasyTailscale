@@ -10,7 +10,7 @@ use easy_tailscale_core::BackendError;
 use iced::Task;
 
 use crate::model::Message;
-use crate::observation_schedule::{ObservationSchedule, WatchExit, WatchId};
+use crate::observation_schedule::{DeviceRead, ObservationSchedule, WatchExit, WatchId};
 
 pub type WatchProbe =
     fn(&mut dyn FnMut() -> bool, &mut dyn FnMut() -> Result<(), BackendError>) -> WatchExit;
@@ -130,8 +130,16 @@ impl Runtime {
         }
     }
 
-    pub fn take_safety_read(&mut self, allowed: bool) -> bool {
-        self.schedule.take_safety_read(Instant::now(), allowed)
+    pub fn note_safety_tick(&mut self) {
+        self.schedule.note_safety_tick(Instant::now());
+    }
+
+    pub fn take_device_read(&mut self, allowed: bool) -> Option<DeviceRead> {
+        self.schedule.take_device_read(Instant::now(), allowed)
+    }
+
+    pub fn finish_device_read(&mut self) {
+        self.schedule.finish_device_read();
     }
 
     pub fn take_refresh(&mut self, allowed: bool) -> bool {

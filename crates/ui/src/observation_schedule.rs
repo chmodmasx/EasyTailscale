@@ -21,6 +21,12 @@ pub enum WatchExit {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DeviceRead {
+    Safety,
+    Event,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Watch {
     Idle,
     Active { id: WatchId, started: Instant },
@@ -39,6 +45,8 @@ pub struct ObservationSchedule {
     dirty: bool,
     next_refresh: Instant,
     last_safety: Instant,
+    safety_pending: bool,
+    safety_in_flight: bool,
     observed_signal: bool,
 }
 
@@ -52,6 +60,8 @@ impl ObservationSchedule {
             dirty: false,
             next_refresh: now,
             last_safety: now,
+            safety_pending: false,
+            safety_in_flight: false,
             observed_signal: false,
         }
     }
@@ -122,19 +132,38 @@ impl ObservationSchedule {
         true
     }
 
-    /// Called on the existing five-second clock with the Devices gate open.
+    /// Record a due safety read on the existing five-second Devices clock,
+    /// even when the serialized read gate is busy. Multiple ticks coalesce.
     /// A received signal is not proof of liveness between notifications.
-    pub fn take_safety_read(&mut self, now: Instant, allowed: bool) -> bool {
-        if !allowed {
-            return false;
-        }
-        if self.observed_signal
-            && now.saturating_duration_since(self.last_safety) < HEALTHY_SAFETY_INTERVAL
+    pub(crate) fn note_safety_tick(&mut self, now: Instant) {
+        if !self.safety_in_flight
+            && (!self.observed_signal
+                || now.saturating_duration_since(self.last_safety) >= HEALTHY_SAFETY_INTERVAL)
         {
-            return false;
+            self.safety_pending = true;
         }
-        self.last_safety = now;
-        true
+    }
+
+    /// Revisit pending safety reads on every Devices update. A slow status
+    /// command can span multiple clock ticks; event invalidations must not
+    /// keep postponing fallback forever. Keep the event dirty bit separate.
+    pub(crate) fn take_device_read(&mut self, now: Instant, allowed: bool) -> Option<DeviceRead> {
+        if !allowed || self.safety_in_flight {
+            return None;
+        }
+        if self.safety_pending {
+            self.safety_pending = false;
+            self.safety_in_flight = true;
+            self.last_safety = now;
+            return Some(DeviceRead::Safety);
+        }
+        self.take_refresh(now, true).then_some(DeviceRead::Event)
+    }
+
+    /// A tick during a safety read is already covered by that read. Do not
+    /// immediately queue another safety read ahead of a pending event.
+    pub(crate) fn finish_device_read(&mut self) {
+        self.safety_in_flight = false;
     }
 
     /// A dispatch failure must not lose a consumed invalidation.
@@ -226,19 +255,75 @@ mod tests {
         let mut schedule = ObservationSchedule::new(now);
         let id = schedule.begin_watch(now).unwrap();
         let tick = now + Duration::from_secs(5);
-        assert!(schedule.take_safety_read(tick, true));
+        schedule.note_safety_tick(tick);
+        let request = schedule.take_device_read(tick, true);
+        assert_eq!(request, Some(DeviceRead::Safety));
+        schedule.finish_device_read();
         assert!(schedule.signal(id));
+        let request = schedule.take_device_read(tick, true);
+        assert_eq!(request, Some(DeviceRead::Event));
         let due = tick + HEALTHY_SAFETY_INTERVAL;
-        assert!(!schedule.take_safety_read(due - Duration::from_secs(1), true));
-        assert!(!schedule.take_safety_read(due, false));
-        assert!(schedule.take_safety_read(due, true));
+        let early = due - Duration::from_secs(1);
+        schedule.note_safety_tick(early);
+        assert_eq!(schedule.take_device_read(early, true), None);
+        schedule.note_safety_tick(due);
+        assert_eq!(schedule.take_device_read(due, false), None);
+        let request = schedule.take_device_read(due, true);
+        assert_eq!(request, Some(DeviceRead::Safety));
+        schedule.finish_device_read();
         assert!(schedule.finish_watch(id, WatchExit::Closed, due));
-        assert!(schedule.take_safety_read(due + Duration::from_secs(5), true));
-        let next = schedule.begin_watch(due + Duration::from_secs(5)).unwrap();
+        let later = due + Duration::from_secs(5);
+        schedule.note_safety_tick(later);
+        let request = schedule.take_device_read(later, true);
+        assert_eq!(request, Some(DeviceRead::Safety));
+        schedule.finish_device_read();
+        let next = schedule.begin_watch(later).unwrap();
         assert!(!schedule.signal(id));
-        assert!(schedule.take_safety_read(due + Duration::from_secs(10), true));
+        let later = later + Duration::from_secs(5);
+        schedule.note_safety_tick(later);
+        let request = schedule.take_device_read(later, true);
+        assert_eq!(request, Some(DeviceRead::Safety));
+        schedule.finish_device_read();
         assert!(schedule.signal(next));
-        assert!(!schedule.take_safety_read(due + Duration::from_secs(15), true));
+        let later = later + Duration::from_secs(5);
+        schedule.note_safety_tick(later);
+        let request = schedule.take_device_read(later, true);
+        assert_eq!(request, Some(DeviceRead::Event));
+        assert_eq!(schedule.take_device_read(later, true), None);
+    }
+
+    #[test]
+    fn busy_ticks_latch_safety_and_dispatch_before_repeated_watch_failures() {
+        let now = Instant::now();
+        let mut schedule = ObservationSchedule::new(now);
+        let first = schedule.begin_watch(now).unwrap();
+        assert!(schedule.signal(first));
+        let request = schedule.take_device_read(now, true);
+        assert_eq!(request, Some(DeviceRead::Event));
+        // An event read is still running when the watch ends and clock ticks.
+        assert!(schedule.finish_watch(first, WatchExit::Retryable, now));
+        for seconds in [5, 10] {
+            let tick = now + Duration::from_secs(seconds);
+            schedule.note_safety_tick(tick);
+            assert_eq!(schedule.take_device_read(tick, false), None);
+        }
+        let later = now + Duration::from_secs(11);
+        schedule.finish_device_read();
+        // No new clock tick is necessary after the in-flight read completes.
+        let request = schedule.take_device_read(later, true);
+        assert_eq!(request, Some(DeviceRead::Safety));
+        // Further ticks during the safety read must not starve events either.
+        for seconds in [15, 20] {
+            let tick = now + Duration::from_secs(seconds);
+            schedule.note_safety_tick(tick);
+            assert_eq!(schedule.take_device_read(tick, false), None);
+        }
+        let later = now + Duration::from_secs(21);
+        schedule.finish_device_read();
+        let request = schedule.take_device_read(later, true);
+        assert_eq!(request, Some(DeviceRead::Event));
+        schedule.finish_device_read();
+        assert_eq!(schedule.take_device_read(later, true), None);
     }
 
     #[test]

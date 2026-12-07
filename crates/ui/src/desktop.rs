@@ -1,6 +1,7 @@
 //! Iced lifecycle and bounded worker dispatch; no CLI dependency.
 use crate::enrollment_observation::EnrollmentObservation;
 use crate::ipn_runtime::{Runtime, WatchProbe};
+use crate::observation_schedule::DeviceRead;
 use crate::pending::{DISPLAY_TIME, read_requested_pending};
 use crate::{ActionError, ActionReport, LocalAction, PendingReport, StatusReport};
 use crate::{model, views};
@@ -155,20 +156,11 @@ fn update(
         return Task::batch([
             if state.page == model::Page::Enrollment {
                 crate::enrollment_observation::read_task(state, enrollment)
+            } else if state.ipn.is_none() {
+                read_task(state, probe, true)
             } else {
-                let allowed = state.can_event_read();
-                let due = state
-                    .ipn
-                    .as_mut()
-                    .is_none_or(|runtime| runtime.take_safety_read(allowed));
-                if due {
-                    if state.ipn.is_some() {
-                        eprintln!("IPN_DESKTOP: safety-read");
-                    }
-                    read_task(state, probe, true)
-                } else {
-                    Task::none()
-                }
+                // IPN Devices reads are arbitrated after the ordinary update.
+                Task::none()
             },
             crate::refresh_clock::next_tick(),
         ]);
@@ -213,8 +205,13 @@ fn update_with_events(
     action: ActionProbe,
 ) -> Task<Message> {
     let tick = matches!(message, Message::AutoRefresh);
-    if state.ipn.is_some() && state.reading && matches!(&message, Message::StatusRead(Err(_))) {
-        eprintln!("IPN_DESKTOP: status-unavailable");
+    if state.reading && matches!(&message, Message::StatusRead(_)) {
+        if let Some(runtime) = &mut state.ipn {
+            runtime.finish_device_read();
+            if matches!(&message, Message::StatusRead(Err(_))) {
+                eprintln!("IPN_DESKTOP: status-unavailable");
+            }
+        }
     }
     match &message {
         Message::IpnSignal(id) => {
@@ -231,19 +228,38 @@ fn update_with_events(
     }
     let ordinary = update(state, message, probe, pending, enrollment, action);
     let allowed = state.can_event_read();
-    let requested = state
-        .ipn
-        .as_mut()
-        .is_some_and(|runtime| runtime.take_refresh(allowed));
-    let observation = if requested {
-        eprintln!("IPN_DESKTOP: event-read");
-        if state.page == model::Page::Enrollment {
-            crate::enrollment_observation::read_task(state, enrollment)
-        } else {
-            read_task(state, probe, true)
+    let observation = match state.page {
+        model::Page::Devices => {
+            let requested = state.ipn.as_mut().and_then(|runtime| {
+                if tick {
+                    runtime.note_safety_tick();
+                }
+                runtime.take_device_read(allowed)
+            });
+            match requested {
+                Some(DeviceRead::Safety) => {
+                    eprintln!("IPN_DESKTOP: safety-read");
+                    read_task(state, probe, true)
+                }
+                Some(DeviceRead::Event) => {
+                    eprintln!("IPN_DESKTOP: event-read");
+                    read_task(state, probe, true)
+                }
+                None => Task::none(),
+            }
         }
-    } else {
-        Task::none()
+        model::Page::Enrollment => {
+            if state
+                .ipn
+                .as_mut()
+                .is_some_and(|runtime| runtime.take_refresh(allowed))
+            {
+                eprintln!("IPN_DESKTOP: event-read");
+                crate::enrollment_observation::read_task(state, enrollment)
+            } else {
+                Task::none()
+            }
+        }
     };
     // Deferred invalidations and reconnects are also revisited by the
     // existing five-second clock. No new periodic GUI timer is required.
