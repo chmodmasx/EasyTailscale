@@ -38,3 +38,6 @@ Recovery candidate 89f486e: 18/19 triggered jobs passed; recovery 146267447183 f
 
 
 Recovery baseline db72940: all 23 jobs passed. Actual recovery job 146854203517 confirmed stopped daemon, completed fallback and rendered unavailable, same persisted identity/inventory without new up, new observer, external Stopped/Running via event reads without safety polls, and graceful close. Benchmark baseline 25cf695: all 24 jobs passed. See [first measured baseline](ipn-benchmark-2026-12-08.md) for data and limitations. Independent BAAB replication pending; IPN remains opt-in.
+
+
+Reverse replication 4f0f26e: all 20 triggered jobs passed. CPU reduction replicated (63.6%); see benchmark research record. Added separate desktop-ipn-startup scenario: stop and reap persisted fixture daemon before launching GUI, wait for no ready observer, failed fallback completion and Refresh-only rendered frame, restore same persisted identity/inventory without new up, require new observer and event read on same GUI PID, then reuse event-only transitions and normal close. Running-daemon recovery gate unchanged in intent. Pending CI, no product default change.

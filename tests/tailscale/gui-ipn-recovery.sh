@@ -81,3 +81,57 @@ gui_ipn_recovery_gate() {
   sleep 1
   gui_ipn_gate
 }
+
+# Different from a running GUI losing its daemon: no watch has ever been
+# established for this GUI PID. Root has already reaped daemon A.
+gui_ipn_startup_gate() {
+  local found x y refresh_width width watch
+  local offline=false recovered=false event_before
+  [[ -f /tmp/ipn-recovery-supervisor/stopped ]] || gui_fail startup-daemon-not-stopped
+  for _ in $(seq 1 150); do
+    kill -0 "$pid" || gui_fail startup-app-exited-offline
+    [[ "$(ipn_count watch-ready)" == 0 ]] || gui_fail startup-unexpected-watch
+    if [[ "$(ipn_count status-unavailable)" -gt 0 ]] &&
+       [[ "$(ipn_count safety-unavailable)" -gt 0 ]] &&
+       [[ -z "$(watch_children)" ]] &&
+       found="$(find_buttons)"; then
+      mapfile -t buttons <<< "$found"
+      if [[ -n "$found" && "${#buttons[@]}" == 1 ]]; then
+        read -r x y refresh_width <<< "${buttons[0]}"
+        offline=true
+        break
+      fi
+    fi
+    sleep 0.2
+  done
+  [[ "$offline" == true ]] || gui_fail startup-no-offline-render
+  capture_frame "${output%.png}-unavailable.png"
+  event_before="$(ipn_count event-read)"
+  echo "IPN_RECOVERY: unavailable-and-fallback"
+
+  # Keep the original GUI process; no Refresh clicks or new sign-in.
+  for _ in $(seq 1 160); do
+    kill -0 "$pid" || gui_fail startup-app-exited
+    watch="$(watch_children)"
+    if [[ "$watch" =~ ^[0-9]+$ ]] &&
+       [[ "$(ipn_count watch-ready)" -gt 0 ]] &&
+       [[ "$(ipn_count event-read)" -gt "$event_before" ]] &&
+       [[ -f /tmp/ipn-recovery-supervisor/verified ]] &&
+       found="$(find_buttons)"; then
+      mapfile -t buttons <<< "$found"
+      if [[ -n "$found" && "${#buttons[@]}" == 2 ]]; then
+        read -r x y width <<< "${buttons[0]}"
+        if [[ "$width" == "$refresh_width" ]]; then
+          recovered=true
+          break
+        fi
+      fi
+    fi
+    sleep 0.25
+  done
+  [[ "$recovered" == true ]] || gui_fail startup-no-observer
+  capture_frame "${output%.png}-recovered.png"
+  echo "IPN_RECOVERY: new-observer-running"
+  sleep 1
+  gui_ipn_gate
+}

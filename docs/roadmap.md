@@ -80,3 +80,6 @@ Recovery candidate 89f486e: 18/19 triggered jobs passed; recovery 146267447183 f
 
 
 Recovery baseline db72940: 23/23 jobs passed, including full native desktop recovery 146854203517. Development lab dbf6aeb: 5/5 triggered jobs passed. Benchmark baseline 25cf695: 24/24 jobs passed; first measured results and decision recorded in docs/research/ipn-benchmark-2026-12-08.md. Independent BAAB replication requested with repeated transitions at varied delays. IPN stays experimental; subsequent gates include startup without daemon, repeated loss/recovery, incompatible version, and full Linux/TUN validation.
+
+
+Reverse benchmark 4f0f26e: 20/20 triggered jobs passed, reproducible relative CPU reduction and visual latency improvement; see docs/research/ipn-benchmark-2026-12-08.md. Added native desktop-ipn-startup correctness gate (daemon absent before application launch, fallback and same-PID recovery, post-restart events and graceful close). KVM development lab mode requested in parallel; synthetic BIOS boot is infrastructure proof only, not full Linux/TUN. Pending CI. IPN remains opt-in.

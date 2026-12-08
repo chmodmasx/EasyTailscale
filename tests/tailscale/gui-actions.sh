@@ -88,10 +88,14 @@ if [[ "$action_mode" == benchmark ]]; then return 0; fi
 # Select the explicit Light theme in the fixed sidebar, then move the pointer
 # away from the buttons so hover styling does not affect their detection.
 mouse_click 60 466
-if [[ "$action_mode" == ipn-recovery ]]; then
+if [[ "$action_mode" == ipn-recovery || "$action_mode" == ipn-startup ]]; then
   source /usr/local/bin/gui-ipn.sh
   source /usr/local/bin/gui-ipn-recovery.sh
-  gui_ipn_recovery_gate
+  if [[ "$action_mode" == ipn-startup ]]; then
+    gui_ipn_startup_gate
+  else
+    gui_ipn_recovery_gate
+  fi
   return 0
 fi
 if [[ "$action_mode" == ipn ]]; then

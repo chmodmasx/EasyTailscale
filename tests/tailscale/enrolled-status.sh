@@ -8,7 +8,7 @@ desktop_mode="${2:-}"
 benchmark_order="${3:-abba}"
 case "$benchmark_order" in abba|baab) ;; *) exit 2 ;; esac
 if [[ "$desktop_mode" != desktop-benchmark && "$benchmark_order" != abba ]]; then exit 2; fi
-case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-benchmark) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-ipn-startup|desktop-benchmark) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -43,7 +43,7 @@ install -m 0644 tests/tailscale/approval.sh "$work/approval.sh"
 install -m 0644 tests/tailscale/ipn-watch.sh "$work/ipn-watch.sh"
 docker pull "$upstream"
 docker pull "$runtime"
-if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial || "$desktop_mode" == desktop-ipn || "$desktop_mode" == desktop-ipn-recovery || "$desktop_mode" == desktop-benchmark ]]; then
+if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial || "$desktop_mode" == desktop-ipn || "$desktop_mode" == desktop-ipn-recovery || "$desktop_mode" == desktop-ipn-startup || "$desktop_mode" == desktop-benchmark ]]; then
   cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
   cargo +1.88.0 test --locked -p easy-tailscale-app --features desktop --test live_desktop --no-run --message-format=json > "$work/desktop-build.json"
   desktop_test="$(python3 - "$work/desktop-build.json" <<'PY'
@@ -141,7 +141,7 @@ timeout "$fixture_timeout" docker run --rm --network none --cap-drop ALL \
     control=$!
     mkdir -p /var/run/tailscale /tmp/node-a /tmp/node-b
     state_a=mem:
-    if [[ "$EASY_FIXTURE_MODE" == persistence || "$EASY_FIXTURE_MODE" == multi-peer || "$EASY_FIXTURE_MODE" == service-traffic || "$EASY_FIXTURE_MODE" == stopped-persistence || "$EASY_FIXTURE_MODE" == desktop-ipn-recovery ]]; then state_a=/tmp/node-a/tailscaled.state; fi
+    if [[ "$EASY_FIXTURE_MODE" == persistence || "$EASY_FIXTURE_MODE" == multi-peer || "$EASY_FIXTURE_MODE" == service-traffic || "$EASY_FIXTURE_MODE" == stopped-persistence || "$EASY_FIXTURE_MODE" == desktop-ipn-recovery || "$EASY_FIXTURE_MODE" == desktop-ipn-startup ]]; then state_a=/tmp/node-a/tailscaled.state; fi
     start_a() {
       local -a proxy_args=()
       if [[ "$EASY_FIXTURE_MODE" == service-traffic ]]; then proxy_args=(--socks5-server=127.0.0.1:18082); fi
@@ -319,9 +319,11 @@ timeout "$fixture_timeout" docker run --rm --network none --cap-drop ALL \
           setpriv --reuid=nobody --regid=nogroup --clear-groups -- bash /usr/local/bin/desktop-benchmark.sh "$EASY_BENCHMARK_ORDER" || failure desktop-benchmark
           exit 0
         fi
-        if [[ "$EASY_FIXTURE_MODE" == desktop-ipn-recovery ]]; then
+        if [[ "$EASY_FIXTURE_MODE" == desktop-ipn-recovery || "$EASY_FIXTURE_MODE" == desktop-ipn-startup ]]; then
           source /usr/local/bin/ipn-recovery-fixture.sh
-          ipn_recovery_fixture
+          recovery_mode=ipn-recovery
+          if [[ "$EASY_FIXTURE_MODE" == desktop-ipn-startup ]]; then recovery_mode=ipn-startup; fi
+          ipn_recovery_fixture "$recovery_mode"
           exit 0
         fi
         if [[ "$EASY_FIXTURE_MODE" == desktop-ipn ]]; then

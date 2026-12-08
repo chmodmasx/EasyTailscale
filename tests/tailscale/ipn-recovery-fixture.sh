@@ -41,14 +41,29 @@ cleanup_recovery_fixture() {
 ipn_recovery_fixture() {
   local -a unpriv=(setpriv --reuid=nobody --regid=nogroup --clear-groups --)
   local log=/tmp/ipn-recovery-gate.log
-  local before after ready
+  local before after ready mode="${1:-ipn-recovery}" output
+  case "$mode" in
+    ipn-recovery) output=/evidence/07-ipn-recovery.png ;;
+    ipn-startup) output=/evidence/08-ipn-startup.png ;;
+    *) failure recovery-invalid-mode ;;
+  esac
   install -d -m 0755 /tmp/ipn-recovery-supervisor
   trap cleanup_recovery_fixture EXIT
   /usr/bin/tailscale set --operator=nobody >/tmp/ipn-gui-operator.log 2>&1 || failure recovery-operator
   before="$(/usr/bin/tailscale status --json --peers=false | jq -er '.Self.ID | select(type == "string" and startswith("TESTCTRL"))')" || failure recovery-identity-before
   test -s "$state_a" || failure recovery-state-file
   "${unpriv[@]}" mkdir -p /tmp/desktop-home
-  "${unpriv[@]}" env HOME=/tmp/desktop-home bash /usr/local/bin/capture-normal.sh /evidence/07-ipn-recovery.png ipn-recovery >"$log" 2>&1 &
+  recovery_stop_daemon() {
+    kill "$a" || failure recovery-stop-daemon
+    wait "$a" || true
+    [[ ! -e "/proc/$a" ]] || failure recovery-daemon-still-present
+    install -m 0644 /dev/null /tmp/ipn-recovery-supervisor/stopped
+  }
+  if [[ "$mode" == ipn-startup ]]; then
+    recovery_stop_daemon
+    echo "IPN_RECOVERY: daemon-reaped-before-gui-launch"
+  fi
+  "${unpriv[@]}" env HOME=/tmp/desktop-home bash /usr/local/bin/capture-normal.sh "$output" "$mode" >"$log" 2>&1 &
   recovery_gui_pid=$!
 
   recovery_diagnostics() {
@@ -61,8 +76,8 @@ ipn_recovery_fixture() {
     done
   }
   await_recovery_marker() {
-    local marker="$1"
-    for _ in $(seq 1 180); do
+    local marker="$1" attempts="${2:-180}"
+    for _ in $(seq 1 "$attempts"); do
       if grep -Fxq "IPN_RECOVERY: $marker" "$log"; then
         echo "IPN_RECOVERY: $marker"
         return 0
@@ -84,14 +99,15 @@ ipn_recovery_fixture() {
     return 1
   }
 
-  await_recovery_marker ready-to-stop || failure recovery-ready
-  kill "$a" || failure recovery-stop-daemon
-  wait "$a" || true
-  [[ ! -e "/proc/$a" ]] || failure recovery-daemon-still-present
-  install -m 0644 /dev/null /tmp/ipn-recovery-supervisor/stopped
-  # Do not bring the daemon back until the running GUI has observed loss
-  # and at least one fallback safety read. No fixed sleep masquerades as proof.
-  await_recovery_marker unavailable-and-fallback || failure recovery-offline
+  if [[ "$mode" == ipn-recovery ]]; then
+    await_recovery_marker ready-to-stop || failure recovery-ready
+    recovery_stop_daemon
+  fi
+  # Startup includes mapping and warm-up in addition to the offline read.
+  # Require the same completed fallback and actual frame before restart.
+  local offline_attempts=180
+  if [[ "$mode" == ipn-startup ]]; then offline_attempts=260; fi
+  await_recovery_marker unavailable-and-fallback "$offline_attempts" || failure recovery-offline
   start_a
   ready=false
   for _ in $(seq 1 100); do
@@ -113,5 +129,9 @@ ipn_recovery_fixture() {
   grep -Fx "IPN GUI: external Stopped rendered after event read, no safety poll" "$log"
   grep -Fx "IPN GUI: external Running rendered after event read, no safety poll" "$log"
   grep -Fx "IPN GUI: graceful close reaped original observer" "$log"
-  echo "IPN_RECOVERY: full native desktop recovery PASS"
+  if [[ "$mode" == ipn-startup ]]; then
+    echo "IPN_RECOVERY: native desktop startup without daemon PASS"
+  else
+    echo "IPN_RECOVERY: full native desktop recovery PASS"
+  fi
 }
