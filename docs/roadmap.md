@@ -83,3 +83,6 @@ Recovery baseline db72940: 23/23 jobs passed, including full native desktop reco
 
 
 Reverse benchmark 4f0f26e: 20/20 triggered jobs passed, reproducible relative CPU reduction and visual latency improvement; see docs/research/ipn-benchmark-2026-12-08.md. Added native desktop-ipn-startup correctness gate (daemon absent before application launch, fallback and same-PID recovery, post-restart events and graceful close). KVM development lab mode requested in parallel; synthetic BIOS boot is infrastructure proof only, not full Linux/TUN. Pending CI. IPN remains opt-in.
+
+
+Startup baseline 6715ae7: 21/21 triggered jobs passed, native offline startup job 147683357100, prior recovery 147683356906, KVM infrastructure job 147683353056. New independent desktop-ipn-repeat gate requires three completed daemon-loss/recovery cycles in one GUI, fresh markers/counters and persisted identity each cycle, then external events and clean close. KVM full Linux/TUN remains separate from synthetic BIOS proof. IPN opt-in; pending CI.

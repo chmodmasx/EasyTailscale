@@ -41,3 +41,6 @@ Recovery baseline db72940: all 23 jobs passed. Actual recovery job 146854203517 
 
 
 Reverse replication 4f0f26e: all 20 triggered jobs passed. CPU reduction replicated (63.6%); see benchmark research record. Added separate desktop-ipn-startup scenario: stop and reap persisted fixture daemon before launching GUI, wait for no ready observer, failed fallback completion and Refresh-only rendered frame, restore same persisted identity/inventory without new up, require new observer and event read on same GUI PID, then reuse event-only transitions and normal close. Running-daemon recovery gate unchanged in intent. Pending CI, no product default change.
+
+
+Startup baseline 6715ae7: 21/21 triggered jobs passed; 147683357100 verified daemon reaped before GUI launch, completed failed fallback and rendered unavailable, persisted identity/inventory without new up, automatic observer on same GUI and event-only Stopped/Running, normal close. Existing recovery 147683356906 also passed. KVM lab 147683353056 executed synthetic BIOS guest with explicit KVM acceleration. New repeat gate reuses the single-cycle oracle three times in one GUI session, with unique root-owned marker directories, log suffixes and captures, fresh per-cycle read counters, reaped old watch, persisted identity, new observer, and final event-only roundtrip and close. No product changes, pending CI.

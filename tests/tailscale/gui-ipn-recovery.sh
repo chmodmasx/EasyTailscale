@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Nobody-owned native Wayland session; root fixture owns the daemon lifecycle.
-gui_ipn_recovery_gate() {
+gui_ipn_recovery_cycle() {
+  local suffix="${1:-}" marker_dir="/tmp/ipn-recovery-supervisor${1:-}"
+  local prefix="${output%.png}${1:-}"
   await_daemon Running
   wait_buttons 2
   local x y initial_width refresh_width old_watch new_watch found width
@@ -15,14 +17,14 @@ gui_ipn_recovery_gate() {
   safety_failed_before="$(ipn_count safety-unavailable)"
   unavailable_before="$(ipn_count status-unavailable)"
   ready_before="$(ipn_count watch-ready)"
-  capture_frame "${output%.png}-before.png"
-  echo "IPN_RECOVERY: ready-to-stop"
+  capture_frame "$prefix-before.png"
+  echo "IPN_RECOVERY: ready-to-stop$suffix"
 
   # The root supervisor independently confirms actual daemon exit.
   # Never run an unbounded CLI query against the absent daemon here.
   for _ in $(seq 1 150); do
     kill -0 "$pid" || gui_fail recovery-app-exited-offline
-    if [[ -f /tmp/ipn-recovery-supervisor/stopped ]] &&
+    if [[ -f "$marker_dir/stopped" ]] &&
        [[ ! -e "/proc/$old_watch" ]] &&
        [[ "$(ipn_count status-unavailable)" -gt "$unavailable_before" ]] &&
        [[ "$(ipn_count safety-read)" -gt "$safety_before" ]] &&
@@ -40,16 +42,16 @@ gui_ipn_recovery_gate() {
     sleep 0.2
   done
   if [[ "$offline" != true ]]; then
-    [[ -f /tmp/ipn-recovery-supervisor/stopped ]] || gui_fail recovery-daemon-not-stopped
+    [[ -f "$marker_dir/stopped" ]] || gui_fail recovery-daemon-not-stopped
     [[ ! -e "/proc/$old_watch" ]] || gui_fail recovery-old-watch-present
     [[ "$(ipn_count status-unavailable)" -gt "$unavailable_before" ]] || gui_fail recovery-no-failed-read
     [[ "$(ipn_count safety-read)" -gt "$safety_before" ]] || gui_fail recovery-no-fallback-read
     [[ "$(ipn_count safety-unavailable)" -gt "$safety_failed_before" ]] || gui_fail recovery-no-failed-fallback
     gui_fail recovery-fallback-not-rendered
   fi
-  capture_frame "${output%.png}-unavailable.png"
+  capture_frame "$prefix-unavailable.png"
   event_before="$(ipn_count event-read)"
-  echo "IPN_RECOVERY: unavailable-and-fallback"
+  echo "IPN_RECOVERY: unavailable-and-fallback$suffix"
 
   # The same application PID remains alive. Require a different actual
   # CLI observer, a new event read and the original Running geometry.
@@ -60,7 +62,7 @@ gui_ipn_recovery_gate() {
        [[ ! -e "/proc/$old_watch" ]] &&
        [[ "$(ipn_count event-read)" -gt "$event_before" ]] &&
        [[ "$(ipn_count watch-ready)" -gt "$ready_before" ]] &&
-       [[ -f /tmp/ipn-recovery-supervisor/verified ]] &&
+       [[ -f "$marker_dir/verified" ]] &&
        found="$(find_buttons)"; then
       mapfile -t buttons <<< "$found"
       if [[ -n "$found" && "${#buttons[@]}" == 2 ]]; then
@@ -74,11 +76,25 @@ gui_ipn_recovery_gate() {
     sleep 0.25
   done
   [[ "$recovered" == true ]] || gui_fail recovery-no-new-observer
-  capture_frame "${output%.png}-recovered.png"
-  echo "IPN_RECOVERY: new-observer-running"
-  # Reuse the existing proven event-only roundtrip and close oracle.
+  capture_frame "$prefix-recovered.png"
+  echo "IPN_RECOVERY: new-observer-running$suffix"
+}
+
+gui_ipn_recovery_gate() {
+  gui_ipn_recovery_cycle
   # Give the coalescing interval time to settle after the initial new event.
   sleep 1
+  gui_ipn_gate
+}
+
+gui_ipn_repeat_gate() {
+  local cycle
+  for cycle in 1 2 3; do
+    gui_ipn_recovery_cycle "-$cycle"
+    # A full successful recovery precedes every subsequent loss.
+    # The final roundtrip is intentionally reserved for the third cycle.
+    sleep 1
+  done
   gui_ipn_gate
 }
 
