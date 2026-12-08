@@ -10,8 +10,9 @@ On the development/wayland-only branch, change request.txt to one of the fixed m
 | core | Format, check, Clippy and tests without desktop features |
 | desktop | Native Wayland dependency check, desktop tests, lint and CPU build |
 | recovery | Existing isolated, real-daemon native Wayland recovery scenario and screenshots |
+| benchmark | Two paired 120-second idle comparisons, real visual transition latency and clean close |
 | kvm | Check actual KVM access and execute existing synthetic BIOS guest; not a Linux application VM |
 
 All steps use fixed tasks, read-only repository permissions, pinned actions/toolchains and finite job deadlines. No host daemon or tailnet access. The recovery mode reuses the existing network-disabled fixture. Cache public Cargo dependency downloads only; compiled target caching is deferred until size and benefit are measured. No binaries are distributed. Evidence is retained for seven days. A KVM unavailable result fails explicitly.
 
-The existing Rust core and M2a workflows still run on every development push, even a lab-only push. Other workflows use their existing path filters. No required workflow is weakened. Benchmarking will be a separate fixed mode once a reproducible resource and latency harness exists.
+The existing Rust core and M2a workflows still run on every development push, even a lab-only push. Other workflows use their existing path filters. No required workflow is weakened. The benchmark is a measurement, not a performance acceptance gate. See tests/tailscale/desktop-benchmark.md for methodology and limits.

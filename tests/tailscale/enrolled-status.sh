@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 control="$(realpath "$1")"
 desktop_mode="${2:-}"
-case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-benchmark) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -40,7 +40,7 @@ install -m 0644 tests/tailscale/approval.sh "$work/approval.sh"
 install -m 0644 tests/tailscale/ipn-watch.sh "$work/ipn-watch.sh"
 docker pull "$upstream"
 docker pull "$runtime"
-if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial || "$desktop_mode" == desktop-ipn || "$desktop_mode" == desktop-ipn-recovery ]]; then
+if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial || "$desktop_mode" == desktop-ipn || "$desktop_mode" == desktop-ipn-recovery || "$desktop_mode" == desktop-benchmark ]]; then
   cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
   cargo +1.88.0 test --locked -p easy-tailscale-app --features desktop --test live_desktop --no-run --message-format=json > "$work/desktop-build.json"
   desktop_test="$(python3 - "$work/desktop-build.json" <<'PY'
@@ -63,11 +63,17 @@ PY
   install -m 0644 tests/tailscale/gui-ipn.sh "$work/gui-ipn.sh"
   install -m 0644 tests/tailscale/gui-ipn-recovery.sh "$work/gui-ipn-recovery.sh"
   install -m 0644 tests/tailscale/ipn-recovery-fixture.sh "$work/ipn-recovery-fixture.sh"
+  if [[ "$desktop_mode" == desktop-benchmark ]]; then
+    install -m 0644 tests/tailscale/desktop-benchmark.sh "$work/desktop-benchmark.sh"
+    install -m 0644 tests/tailscale/benchmark-sample.py "$work/benchmark-sample.py"
+  fi
   install -m 0644 tests/wayland/session.sh "$work/wayland-session.sh"
   bash tests/wayland/build-pointer.sh "$work/fixture-pointer"
   # Preparation only: runner network has working package access.
   # The actual fixture below remains --network none.
-  docker build --network host --progress=plain -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests
+  build_target=normal
+  if [[ "$desktop_mode" == desktop-benchmark ]]; then build_target=benchmark; fi
+  docker build --target "$build_target" --network host --progress=plain -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests
   runtime=easy-tailscale-desktop-ci
   evidence="$RUNNER_TEMP/live-desktop-evidence"
   mkdir -p "$evidence"
@@ -84,13 +90,21 @@ PY
     --mount "type=bind,src=$work/fixture-pointer,dst=/usr/local/bin/fixture-pointer,readonly"
     --mount "type=bind,src=$evidence,dst=/evidence"
   )
+  if [[ "$desktop_mode" == desktop-benchmark ]]; then
+    extra_mounts+=(
+      --mount "type=bind,src=$work/desktop-benchmark.sh,dst=/usr/local/bin/desktop-benchmark.sh,readonly"
+      --mount "type=bind,src=$work/benchmark-sample.py,dst=/usr/local/bin/benchmark-sample.py,readonly"
+    )
+  fi
 fi
 source_container="$(docker create "$upstream")"
 docker cp "$source_container:/usr/local/bin/tailscale" "$work/tailscale"
 docker cp "$source_container:/usr/local/bin/tailscaled" "$work/tailscaled"
 chmod 755 "$work/tailscale" "$work/tailscaled"
 sudo chown root:root "$work/tailscale" "$work/tailscaled"
-timeout 300s docker run --rm --network none --cap-drop ALL \
+fixture_timeout=300s
+if [[ "$desktop_mode" == desktop-benchmark ]]; then fixture_timeout=900s; fi
+timeout "$fixture_timeout" docker run --rm --network none --cap-drop ALL \
   --cap-add SETUID --cap-add SETGID --cap-add CHOWN --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges \
   -e "EASY_FIXTURE_MODE=$desktop_mode" \
@@ -295,6 +309,11 @@ timeout 300s docker run --rm --network none --cap-drop ALL \
             sleep 0.25
           done
           failure persistent-restart
+        fi
+        if [[ "$EASY_FIXTURE_MODE" == desktop-benchmark ]]; then
+          /usr/bin/tailscale set --operator=nobody >/tmp/benchmark-operator.log 2>&1 || failure benchmark-operator
+          setpriv --reuid=nobody --regid=nogroup --clear-groups -- bash /usr/local/bin/desktop-benchmark.sh || failure desktop-benchmark
+          exit 0
         fi
         if [[ "$EASY_FIXTURE_MODE" == desktop-ipn-recovery ]]; then
           source /usr/local/bin/ipn-recovery-fixture.sh

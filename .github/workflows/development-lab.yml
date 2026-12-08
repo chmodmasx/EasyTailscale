@@ -13,7 +13,7 @@ on:
         type: choice
         required: true
         default: core
-        options: [format, core, desktop, recovery, kvm]
+        options: [format, core, desktop, recovery, benchmark, kvm]
 
 permissions:
   contents: read
@@ -40,7 +40,7 @@ jobs:
             mode="$(cat tests/development-lab/request.txt)"
           fi
           case "$mode" in
-            format|core|desktop|recovery|kvm) ;;
+            format|core|desktop|recovery|benchmark|kvm) ;;
             *) echo "Unknown lab task" >&2; exit 2 ;;
           esac
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
@@ -51,7 +51,7 @@ jobs:
         if: steps.select.outputs.mode != 'kvm'
         run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
       - name: Cache public Cargo dependencies
-        if: steps.select.outputs.mode == 'desktop' || steps.select.outputs.mode == 'recovery'
+        if: steps.select.outputs.mode == 'desktop' || steps.select.outputs.mode == 'recovery' || steps.select.outputs.mode == 'benchmark'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -60,10 +60,10 @@ jobs:
             ~/.cargo/git/db
           key: lab-cargo-${{ runner.os }}-${{ runner.arch }}-1.88.0-${{ hashFiles('Cargo.lock') }}
       - name: Install native build dependencies
-        if: steps.select.outputs.mode == 'desktop' || steps.select.outputs.mode == 'recovery'
+        if: steps.select.outputs.mode == 'desktop' || steps.select.outputs.mode == 'recovery' || steps.select.outputs.mode == 'benchmark'
         run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev
       - name: Checkout exact upstream fixture source
-        if: steps.select.outputs.mode == 'recovery'
+        if: steps.select.outputs.mode == 'recovery' || steps.select.outputs.mode == 'benchmark'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: tailscale/tailscale
@@ -71,7 +71,7 @@ jobs:
           path: upstream-test-source
           persist-credentials: false
       - name: Build isolated upstream testcontrol wrapper
-        if: steps.select.outputs.mode == 'recovery'
+        if: steps.select.outputs.mode == 'recovery' || steps.select.outputs.mode == 'benchmark'
         run: |
           python3 tests/tailscale/testcontrol/prepare.py upstream-test-source
           mkdir -p upstream-test-source/cmd/easy-fixture
@@ -90,5 +90,6 @@ jobs:
           path: |
             ${{ runner.temp }}/development-lab/
             ${{ runner.temp }}/live-desktop-evidence/*.png
+            ${{ runner.temp }}/live-desktop-evidence/*.json
           if-no-files-found: warn
           retention-days: 7

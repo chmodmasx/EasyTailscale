@@ -33,6 +33,12 @@ case "${1:-}" in
     done
     bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop-ipn-recovery
     ;;
+  benchmark)
+    bash -n tests/tailscale/enrolled-status.sh
+    bash -n tests/tailscale/desktop-benchmark.sh
+    python3 -m py_compile tests/tailscale/benchmark-sample.py
+    bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop-benchmark
+    ;;
   kvm)
     if [[ ! -c /dev/kvm ]]; then
       echo 'KVM: BLOCKED (device absent)' | tee "$out/kvm.txt"

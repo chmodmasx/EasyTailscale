@@ -26,6 +26,9 @@ fn read_task(state: &mut Demo, probe: Probe, automatic: bool) -> Task<Message> {
     if !started {
         return Task::none();
     }
+    if automatic && std::env::var_os("EASYTAILSCALE_LAB_METRICS").is_some() {
+        eprintln!("LAB_STATUS: automatic-read");
+    }
     let (sender, receiver) = iced::futures::channel::oneshot::channel();
     if std::thread::Builder::new()
         .name("tailscale-status".into())
@@ -206,6 +209,11 @@ fn update_with_events(
 ) -> Task<Message> {
     let tick = matches!(message, Message::AutoRefresh);
     if state.reading && matches!(&message, Message::StatusRead(_)) {
+        if std::env::var_os("EASYTAILSCALE_LAB_METRICS").is_some()
+            && matches!(&message, Message::StatusRead(Err(_)))
+        {
+            eprintln!("LAB_STATUS: read-failed");
+        }
         if let Some(runtime) = &mut state.ipn {
             let failed = matches!(&message, Message::StatusRead(Err(_)));
             runtime.finish_device_read(failed);

@@ -84,6 +84,7 @@ open_confirmation() {
   read -r bx by bw <<< "${buttons[2]}"
   [[ "$ax" -lt "$bx" && "$ay" -eq "$by" ]] || gui_fail confirmation-row
 }
+if [[ "$action_mode" == benchmark ]]; then return 0; fi
 # Select the explicit Light theme in the fixed sidebar, then move the pointer
 # away from the buttons so hover styling does not affect their detection.
 mouse_click 60 466
