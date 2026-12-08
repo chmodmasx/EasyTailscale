@@ -41,7 +41,7 @@ case "${1:-}" in
     if [[ "$1" == benchmark-reverse ]]; then order=baab; fi
     bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop-benchmark "$order"
     ;;
-  kvm)
+  kvm|kvm-linux)
     if [[ ! -c /dev/kvm ]]; then
       echo 'KVM: BLOCKED (device absent)' | tee "$out/kvm.txt"
       exit 1
@@ -57,6 +57,10 @@ case "${1:-}" in
       sudo bash tests/ci/install-apt.sh qemu-system-x86
     fi
     python3 tests/kvm/boot.py | tee "$out/kvm.txt"
+    if [[ "$1" == kvm-linux ]]; then
+      sudo bash tests/ci/install-apt.sh cloud-image-utils qemu-utils ubuntu-keyring curl gpgv
+      bash tests/kvm/linux-guest.sh "$out"
+    fi
     ;;
   *) echo 'Unknown lab task' >&2; exit 2 ;;
 esac

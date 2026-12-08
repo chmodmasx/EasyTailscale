@@ -13,6 +13,7 @@ On the development/wayland-only branch, change request.txt to one of the fixed m
 | benchmark | Two paired 120-second idle comparisons, real visual transition latency and clean close |
 | benchmark-reverse | Independent BAAB replication, three transition rounds with varied delays per trial |
 | kvm | Check actual KVM access and execute existing synthetic BIOS guest; not a Linux application VM |
+| kvm-linux | Boot a verified Ubuntu 24.04 cloud image offline, check systemd and real kernel TUN creation/deletion |
 
 All steps use fixed tasks, read-only repository permissions, pinned actions/toolchains and finite job deadlines. No host daemon or tailnet access. The recovery mode reuses the existing network-disabled fixture. Cache public Cargo dependency downloads only; compiled target caching is deferred until size and benefit are measured. No binaries are distributed. Evidence is retained for seven days. A KVM unavailable result fails explicitly.
 

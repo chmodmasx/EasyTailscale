@@ -56,7 +56,7 @@ click_button() {
   mouse_click "$x" "$y"
 }
 daemon_state() {
-  /usr/bin/tailscale status --json --peers=false 2>/dev/null |
+  timeout 5s /usr/bin/tailscale status --json --peers=false 2>/dev/null |
     grep -oE '"BackendState":[[:space:]]*"(NoState|NeedsLogin|NeedsMachineAuth|Stopped|Starting|Running)"' |
     grep -oE '(NoState|NeedsLogin|NeedsMachineAuth|Stopped|Starting|Running)'
 }
@@ -75,14 +75,33 @@ assert_unchanged_running() {
   done
 }
 open_confirmation() {
-  wait_buttons 2
-  click_button 1
-  wait_buttons 3
-  # The final two components must be a left-to-right button row.
-  local ax ay aw bx by bw
-  read -r ax ay aw <<< "${buttons[1]}"
-  read -r bx by bw <<< "${buttons[2]}"
-  [[ "$ax" -lt "$bx" && "$ay" -eq "$by" ]] || gui_fail confirmation-row
+  local expected="$1" attempt found ax ay aw bx by bw
+  # A five-second automatic observation can remove the action button
+  # between capturing a frame and delivering a click. Retry only the
+  # non-mutating proposal, never the final Confirm click.
+  for attempt in 1 2 3; do
+    [[ "$(daemon_state || true)" == "$expected" ]] || gui_fail proposal-state-changed
+    wait_buttons 2
+    read -r ax ay aw <<< "${buttons[0]}"
+    read -r bx by bw <<< "${buttons[1]}"
+    [[ "$ay" -lt "$by" ]] || gui_fail proposal-idle-layout
+    click_button 1
+    for _ in $(seq 1 20); do
+      if found="$(find_buttons)"; then
+        mapfile -t buttons <<< "$found"
+        if [[ -n "$found" && "${#buttons[@]}" == 3 ]]; then
+          read -r ax ay aw <<< "${buttons[1]}"
+          read -r bx by bw <<< "${buttons[2]}"
+          [[ "$ax" -lt "$bx" && "$ay" -eq "$by" ]] || gui_fail confirmation-row
+          [[ "$(daemon_state || true)" == "$expected" ]] || gui_fail proposal-mutated
+          return 0
+        fi
+      fi
+      sleep 0.25
+    done
+    echo "GUI proposal not rendered: attempt $attempt"
+  done
+  gui_fail confirmation-not-rendered
 }
 if [[ "$action_mode" == benchmark ]]; then return 0; fi
 # Select the explicit Light theme in the fixed sidebar, then move the pointer
@@ -182,7 +201,7 @@ fi
 await_daemon Running
 wait_buttons 2
 read -r initial_x initial_y initial_width <<< "${buttons[1]}"
-open_confirmation
+open_confirmation Running
 capture_frame "${output%.png}-confirm.png"
 assert_unchanged_running
 click_button 1
@@ -191,7 +210,7 @@ assert_unchanged_running
 capture_frame "${output%.png}-cancel.png"
 echo "GUI cancellation: no daemon mutation"
 
-open_confirmation
+open_confirmation Running
 click_button 2
 if [[ "$action_mode" == denied ]]; then
   # A denied request must return to the action view with explanatory text
@@ -216,7 +235,7 @@ else
   done
   [[ "$changed" == true ]] || gui_fail missing-automatic-enable-action
   capture_frame "${output%.png}-stopped.png"
-  open_confirmation
+  open_confirmation Stopped
   click_button 2
   await_daemon Running
   changed=false

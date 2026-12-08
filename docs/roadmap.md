@@ -86,3 +86,6 @@ Reverse benchmark 4f0f26e: 20/20 triggered jobs passed, reproducible relative CP
 
 
 Startup baseline 6715ae7: 21/21 triggered jobs passed, native offline startup job 147683357100, prior recovery 147683356906, KVM infrastructure job 147683353056. New independent desktop-ipn-repeat gate requires three completed daemon-loss/recovery cycles in one GUI, fresh markers/counters and persisted identity each cycle, then external events and clean close. KVM full Linux/TUN remains separate from synthetic BIOS proof. IPN opt-in; pending CI.
+
+
+Repeat baseline bf96add: 21/22 jobs passed; three recovery cycles passed (147741886158); normal polling graphical roundtrip failed at opening confirmation after Stopped (147741886013). Capture confirms idle Enable control; bounded non-mutating proposal retry added, no repeat of Confirm or state changes. Development lab kvm-linux requested: signed dated Ubuntu 24.04 cloud image, NoCloud offline, systemd and actual TUN creation/removal, explicit KVM, poweroff and serial markers. Infrastructure only, no Tailscale application claim. Pending CI. IPN still opt-in.
