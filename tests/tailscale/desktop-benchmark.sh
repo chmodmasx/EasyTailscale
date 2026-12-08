@@ -5,6 +5,8 @@ set -euo pipefail
 source /usr/local/bin/wayland-session.sh
 unset ICED_BACKEND EASYTAILSCALE_SMOKE_THEME EASYTAILSCALE_SMOKE_PAGE
 export EASYTAILSCALE_LAB_METRICS=1
+order="${1:-abba}"
+case "$order" in abba|baab) ;; *) exit 2 ;; esac
 
 clock_ns() { python3 -c 'import time; print(time.monotonic_ns())'; }
 
@@ -65,15 +67,28 @@ trial() (
     done
     gui_fail benchmark-transition-not-rendered
   }
-  transition service_disconnect smaller
-  stop_total=$((observed - start))
-  stop_after=$((observed - confirmed))
-  capture_frame "${output%.png}-stopped.png"
-  sleep 2
-  transition service_reconnect same
-  run_total=$((observed - start))
-  run_after=$((observed - confirmed))
-  capture_frame "${output%.png}-running.png"
+  # The reverse-order replication also varies the phase relative to the
+  # five-second polling clock. Keep the first round compatible with ABBA.
+  local round=0 delay prefix
+  local -a delays=(0)
+  if [[ "$order" == baab ]]; then delays=(0 1.7 3.3); fi
+  for delay in "${delays[@]}"; do
+    round=$((round + 1))
+    prefix="${output%.png}-round-$round"
+    sleep "$delay"
+    transition service_disconnect smaller
+    stop_total=$((observed - start))
+    stop_after=$((observed - confirmed))
+    capture_frame "$prefix-stopped.png"
+    sleep 2
+    transition service_reconnect same
+    run_total=$((observed - start))
+    run_after=$((observed - confirmed))
+    capture_frame "$prefix-running.png"
+    printf '{"mode":"%s","trial":%s,"round":%s,"delay_seconds":%s,"stop_request_to_frame_ns":%s,"stop_confirmed_to_frame_ns":%s,"run_request_to_frame_ns":%s,"run_confirmed_to_frame_ns":%s}\n' \
+      "$mode" "$number" "$round" "$delay" "$stop_total" "$stop_after" "$run_total" "$run_after" > "$prefix-transitions.json"
+    chmod a+r "$prefix-transitions.json"
+  done
   local close_start close_end watch
   watch="$(watch_children)"
   close_start="$(clock_ns)"
@@ -89,14 +104,21 @@ trial() (
   [[ -z "$pid" ]] || gui_fail benchmark-close-timeout
   close_end="$(clock_ns)"
   for child in $watch; do [[ ! -e "/proc/$child" ]] || gui_fail benchmark-orphan; done
-  printf '{"mode":"%s","trial":%s,"stop_request_to_frame_ns":%s,"stop_confirmed_to_frame_ns":%s,"run_request_to_frame_ns":%s,"run_confirmed_to_frame_ns":%s,"close_ns":%s}\n' \
-    "$mode" "$number" "$stop_total" "$stop_after" "$run_total" "$run_after" "$((close_end - close_start))" \
-    > "${output%.png}-latency.json"
-  chmod a+r "${output%.png}-latency.json"
+  printf '{"mode":"%s","trial":%s,"order":"%s","rounds":%s,"close_ns":%s}\n' \
+    "$mode" "$number" "$order" "$round" "$((close_end - close_start))" \
+    > "${output%.png}-close.json"
+  chmod a+r "${output%.png}-close.json"
   echo "BENCHMARK: trial $number $mode complete"
 )
-trial polling 1
-trial ipn 2
-trial ipn 3
-trial polling 4
+if [[ "$order" == abba ]]; then
+  trial polling 1
+  trial ipn 2
+  trial ipn 3
+  trial polling 4
+else
+  trial ipn 1
+  trial polling 2
+  trial polling 3
+  trial ipn 4
+fi
 echo "BENCHMARK: both paired comparisons complete"

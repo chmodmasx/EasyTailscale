@@ -5,6 +5,9 @@ set -euo pipefail
 umask 077
 control="$(realpath "$1")"
 desktop_mode="${2:-}"
+benchmark_order="${3:-abba}"
+case "$benchmark_order" in abba|baab) ;; *) exit 2 ;; esac
+if [[ "$desktop_mode" != desktop-benchmark && "$benchmark_order" != abba ]]; then exit 2; fi
 case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-benchmark) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
@@ -108,6 +111,7 @@ timeout "$fixture_timeout" docker run --rm --network none --cap-drop ALL \
   --cap-add SETUID --cap-add SETGID --cap-add CHOWN --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges \
   -e "EASY_FIXTURE_MODE=$desktop_mode" \
+  -e "EASY_BENCHMARK_ORDER=$benchmark_order" \
   --mount "type=bind,src=$work/tailscale,dst=/usr/bin/tailscale,readonly" \
   --mount "type=bind,src=$work/tailscaled,dst=/usr/bin/tailscaled,readonly" \
   --mount "type=bind,src=$work/testcontrol,dst=/usr/local/bin/testcontrol,readonly" \
@@ -312,7 +316,7 @@ timeout "$fixture_timeout" docker run --rm --network none --cap-drop ALL \
         fi
         if [[ "$EASY_FIXTURE_MODE" == desktop-benchmark ]]; then
           /usr/bin/tailscale set --operator=nobody >/tmp/benchmark-operator.log 2>&1 || failure benchmark-operator
-          setpriv --reuid=nobody --regid=nogroup --clear-groups -- bash /usr/local/bin/desktop-benchmark.sh || failure desktop-benchmark
+          setpriv --reuid=nobody --regid=nogroup --clear-groups -- bash /usr/local/bin/desktop-benchmark.sh "$EASY_BENCHMARK_ORDER" || failure desktop-benchmark
           exit 0
         fi
         if [[ "$EASY_FIXTURE_MODE" == desktop-ipn-recovery ]]; then

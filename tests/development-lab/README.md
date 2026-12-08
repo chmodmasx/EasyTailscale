@@ -11,6 +11,7 @@ On the development/wayland-only branch, change request.txt to one of the fixed m
 | desktop | Native Wayland dependency check, desktop tests, lint and CPU build |
 | recovery | Existing isolated, real-daemon native Wayland recovery scenario and screenshots |
 | benchmark | Two paired 120-second idle comparisons, real visual transition latency and clean close |
+| benchmark-reverse | Independent BAAB replication, three transition rounds with varied delays per trial |
 | kvm | Check actual KVM access and execute existing synthetic BIOS guest; not a Linux application VM |
 
 All steps use fixed tasks, read-only repository permissions, pinned actions/toolchains and finite job deadlines. No host daemon or tailnet access. The recovery mode reuses the existing network-disabled fixture. Cache public Cargo dependency downloads only; compiled target caching is deferred until size and benefit are measured. No binaries are distributed. Evidence is retained for seven days. A KVM unavailable result fails explicitly.
