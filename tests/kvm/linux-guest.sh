@@ -2,6 +2,7 @@
 # First real guest gate. No guest networking, credentials, shared host paths,
 # host daemon, or Tailscale application claim.
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="$(realpath "$1")"
 mkdir -p "$out"
 work="$(mktemp -d)"
@@ -62,6 +63,10 @@ USER
 cloud-localds --network-config=network-config seed.img user-data meta-data
 # No NIC or host filesystem share. Only the disposable disk overlay is writable.
 # Serial evidence, no interactive login; poweroff must actually terminate QEMU.
+bash "$script_dir/access.sh" before-linux 2>&1 | tee -a "$out/kvm-access.txt"
+# Confirm real KVM execution again, after any permission repair. The probe
+# is cheap and cannot silently succeed using TCG.
+python3 "$script_dir/boot.py" | tee "$out/kvm-pre-linux.txt"
 timeout --kill-after=10s 300s qemu-system-x86_64 \
   -accel kvm -cpu host -smp 2 -m 2048 \
   -drive file=guest.qcow2,format=qcow2,if=virtio \

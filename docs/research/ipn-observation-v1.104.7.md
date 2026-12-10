@@ -47,3 +47,6 @@ Startup baseline 6715ae7: 21/21 triggered jobs passed; 147683357100 verified dae
 
 
 Repeat baseline bf96add: 21/22 jobs passed. Repeat job 147741886158 completed all three daemon losses, identity/inventory and new observers, final event-only transitions and close. Supervisor offline-to-new-watch intervals 1.31, 15.33, 10.23 seconds; variable backoff merits investigation. Normal polling roundtrip 147741886013 failed button-layout-3 after actual Stopped; failure screenshot artifact 16205516737 shows idle Enable control, not dialog. Likely automatic read raced proposal delivery, not established by trace. New fixture retries only proposal up to three times with independent unchanged backend assertion, never confirmed writes. Product gates unchanged. Pending CI.
+
+
+Baseline 0a69a7f: all functional CI jobs passed (21/22 overall, isolated KVM infrastructure failure). Polling GUI job 147748192736 confirmed cancel, permission denial, actual Stopped/Running and external transitions without Refresh. No proposal retry was logged in that run, so the earlier race hypothesis remains unproven. Repeat IPN 147748192614 again passed all three recoveries; no production change. See roadmap for separate KVM failure and correction.

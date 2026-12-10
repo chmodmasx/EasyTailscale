@@ -89,3 +89,6 @@ Startup baseline 6715ae7: 21/21 triggered jobs passed, native offline startup jo
 
 
 Repeat baseline bf96add: 21/22 jobs passed; three recovery cycles passed (147741886158); normal polling graphical roundtrip failed at opening confirmation after Stopped (147741886013). Capture confirms idle Enable control; bounded non-mutating proposal retry added, no repeat of Confirm or state changes. Development lab kvm-linux requested: signed dated Ubuntu 24.04 cloud image, NoCloud offline, systemd and actual TUN creation/removal, explicit KVM, poweroff and serial markers. Infrastructure only, no Tailscale application claim. Pending CI. IPN still opt-in.
+
+
+Baseline 0a69a7f: 21/22 jobs passed, all 17 enrolled jobs including normal polling roundtrip 147748192736 and repeated recovery 147748192614. KVM Linux job 147748191206 verified signature, checksum and overlay preparation after successful BIOS KVM probe, then failed with KVM Permission denied. New lab prepares all packages before narrowly scoped runner ACL setup, records device diagnostics, rechecks ACL and repeats actual KVM execution immediately before Linux boot. No guest success yet. IPN remains experimental.

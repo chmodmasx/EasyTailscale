@@ -42,23 +42,24 @@ case "${1:-}" in
     bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" desktop-benchmark "$order"
     ;;
   kvm|kvm-linux)
-    if [[ ! -c /dev/kvm ]]; then
-      echo 'KVM: BLOCKED (device absent)' | tee "$out/kvm.txt"
+    # Capture the original permissions, then finish package preparation.
+    # Package installation/udev may replace or reset the device ACL.
+    if [[ -c /dev/kvm ]]; then
+      stat -c 'KVM before packages: inode=%i owner=%u group=%g mode=%a' /dev/kvm | tee "$out/kvm-access.txt"
+    else
+      echo 'KVM: BLOCKED (device absent before package preparation)' | tee "$out/kvm-access.txt"
       exit 1
     fi
-    if ! python3 -c 'import os; os.close(os.open("/dev/kvm", os.O_RDWR))'; then
-      if ! command -v setfacl >/dev/null; then
-        sudo bash tests/ci/install-apt.sh acl
-      fi
-      sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+    packages=(acl qemu-system-x86)
+    if [[ "$1" == kvm-linux ]]; then
+      packages+=(cloud-image-utils qemu-utils ubuntu-keyring curl gpgv)
     fi
-    python3 -c 'import os; os.close(os.open("/dev/kvm", os.O_RDWR))'
-    if ! command -v qemu-system-x86_64 >/dev/null; then
-      sudo bash tests/ci/install-apt.sh qemu-system-x86
-    fi
+    sudo bash tests/ci/install-apt.sh "${packages[@]}"
+    bash -n tests/kvm/access.sh
+    bash -n tests/kvm/linux-guest.sh
+    bash tests/kvm/access.sh after-packages 2>&1 | tee -a "$out/kvm-access.txt"
     python3 tests/kvm/boot.py | tee "$out/kvm.txt"
     if [[ "$1" == kvm-linux ]]; then
-      sudo bash tests/ci/install-apt.sh cloud-image-utils qemu-utils ubuntu-keyring curl gpgv
       bash tests/kvm/linux-guest.sh "$out"
     fi
     ;;

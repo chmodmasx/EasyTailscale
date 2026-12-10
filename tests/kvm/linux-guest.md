@@ -9,3 +9,7 @@ Sources:
 - https://ubuntu.com/docs/public-images/public-images-how-to/use-local-cloud-init-ds/
 
 Next gate after success: install the exact official Tailscale binaries and service in a separate guest image, verify local CLI under ordinary UID and real TUN, then isolated synthetic control and GUI integration. Never connect a real tailnet during CI.
+
+## First Linux attempt and permission correction
+
+Commit 0a69a7f, run 48142646214, job 147748191206: synthetic BIOS KVM probe passed. The subsequent APT preparation, Ubuntu signing key verification and SHA256 check passed. QCOW2 creation and resize succeeded. Linux QEMU exited before guest execution with KVM Permission denied. This establishes an infrastructure failure, not a Linux, systemd or TUN result. The exact ACL change was not logged; package/udev permission reset is a hypothesis. Known runner issue: https://github.com/actions/runner-images/issues/8542. The new lab installs all required packages before access setup, waits for udev, logs inode/owner/mode and ACL, grants only the runner UID if needed, and verifies actual device access. Immediately before Linux boot it repeats access verification and the synthetic KVM execution probe. No root QEMU, broad device permission, persistent udev rule or TCG fallback. Same signed dated image and guest assertions. Pending CI.
