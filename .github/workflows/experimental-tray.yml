@@ -1,0 +1,46 @@
+name: Experimental tray desktop
+on:
+  push:
+    branches: ['development/wayland-only']
+    paths:
+      - '.github/workflows/experimental-tray.yml'
+      - 'tests/tray/**'
+      - 'crates/ui/**'
+      - 'crates/app/**'
+      - 'crates/system-integration/**'
+      - 'Cargo.lock'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tray:
+    if: github.ref == 'refs/heads/development/wayland-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install native test dependencies
+        run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev sway grim jq imagemagick fonts-dejavu-core dbus python3-dbus python3-gi
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.88.0 --profile minimal --component clippy --component rustfmt
+      - name: Check experimental feature
+        run: |
+          cargo +1.88.0 clippy --locked -p easy-tailscale-app -p easy-tailscale-ui --features easy-tailscale-app/experimental-tray --all-targets -- -D warnings
+          cargo +1.88.0 build --locked -p easy-tailscale-app --features experimental-tray
+      - name: Real native Wayland window lifecycle on private D-Bus
+        run: |
+          bash -n tests/tray/lifecycle.sh
+          timeout --kill-after=5s 120s dbus-run-session -- bash tests/tray/lifecycle.sh target/debug/easy-tailscale-app "$RUNNER_TEMP/tray-evidence"
+      - name: Retain fixture logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: experimental-tray-evidence
+          path: ${{ runner.temp }}/tray-evidence/
+          if-no-files-found: warn
+          retention-days: 7

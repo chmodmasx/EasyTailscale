@@ -1,4 +1,11 @@
 //! Iced lifecycle and bounded worker dispatch; no CLI dependency.
+
+#[cfg(feature = "experimental-tray")]
+#[path = "tray_desktop.rs"]
+mod tray_desktop;
+#[cfg(feature = "experimental-tray")]
+pub use tray_desktop::run as run_experimental_tray;
+
 use crate::enrollment_observation::EnrollmentObservation;
 use crate::ipn_runtime::{Runtime, WatchProbe};
 use crate::observation_schedule::DeviceRead;

@@ -72,3 +72,29 @@ A private-bus fixture tests registration, actual activation, host/item loss
 and connection close. No real KDE/GNOME rendering or focus guarantee.
 References: https://specifications.freedesktop.org/status-notifier-item/latest-single/
 and KDE plasma-workspace StatusNotifierWatcher/SNI source. Pending CI.
+
+## Experimental native window lifecycle
+
+The preceding private bus registration, activation, host/item loss and
+connection-close test passed. Three jobs failed on one rustfmt hunk;
+the exact formatter change is included here. No claim of actual KDE tray
+rendering yet.
+
+Winit's Wayland visibility and unminimize operations are unsupported:
+https://docs.rs/winit/latest/winit/window/struct.Window.html . Iced 0.14
+provides a daemon program which survives zero windows:
+https://docs.rs/iced/0.14.0/iced/fn.daemon.html . Use explicit window
+close/recreation instead of pretending hidden mode works. The opt-in
+`experimental-tray` Cargo feature plus `--experimental-tray` argument
+wraps the existing GUI model in a separate Iced daemon shell. The default
+application, package, preview and experimental IPN path are unchanged.
+Only an observed registered host permits closing to tray, and only on
+Devices without a pending action/confirmation. Activation recreates a
+missing surface, not guaranteed compositor focus. One serial paced
+registration check detects loss (1-second pacing plus up to 3-second
+request deadline); on loss, drop the item and restore any missing window.
+No auto-registration retry, background autostart, notifications or tray
+VPN controls. Explicit Quit exits only the UI. A distinct hosted test
+uses private D-Bus and headless Sway with a synthetic watcher, checking
+no-host exit, surface destruction with live process, activation, host-loss
+restore, and normal exit afterwards. All new behavior is pending CI.

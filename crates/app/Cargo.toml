@@ -18,6 +18,7 @@ default = []
 enrollment-events = ["dep:easy-tailscale-tailscale-client"]
 desktop = ["dep:easy-tailscale-ui", "easy-tailscale-ui/desktop", "dep:easy-tailscale-tailscale-client"]
 gpu = ["desktop", "easy-tailscale-ui/gpu"]
+experimental-tray = ["desktop", "easy-tailscale-ui/experimental-tray"]
 
 [lints]
 workspace = true

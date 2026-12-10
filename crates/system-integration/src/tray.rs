@@ -134,9 +134,17 @@ impl TrayItem {
         let kde_id = format!("{}{}", self.unique_name, PATH);
         let gnome_id = format!("{}@{}", self.unique_name, PATH);
         Ok(host
-            && items.iter().any(|item| {
-                item == &kde_id || item == &gnome_id || item == &self.unique_name
-            }))
+            && items
+                .iter()
+                .any(|item| item == &kde_id || item == &gnome_id || item == &self.unique_name))
+    }
+
+    /// One bounded, non-overlapping sample, paced without a GUI timer.
+    pub async fn next_sample(&self) -> (bool, bool) {
+        async_io::Timer::after(std::time::Duration::from_secs(1)).await;
+        let registered = self.is_registered().await;
+        let activated = self.take_activation();
+        (registered, activated)
     }
 
     pub fn bus_name(&self) -> &str {
