@@ -51,3 +51,21 @@ unprivileged; root operations are limited to disposable guest OSes.
 Existing hosted CI remains the publicly inspectable source of product
 regression evidence. Record exact commits, versions, outcome and
 redacted evidence for each private full-system gate.
+
+## Service lifecycle attempt (2026-12-10)
+
+The first private service lifecycle run successfully obtained the exact
+Tailscale 1.106.4 amd64 package from signed APT metadata and verified the
+Ubuntu cloud image. QEMU then timed out after 360 seconds on the first
+boot (exit 124). The uploaded install serial log was zero bytes; no
+installation, systemd, persistence, or removal assertion was reached.
+This is an infrastructure/fixture failure, not evidence of a product
+regression. The previously passing Linux/systemd/TUN gate remains valid.
+
+The candidate explicitly marks the Ubuntu disk as the only boot target
+using virtio-blk-pci bootindex and strict firmware boot order, retains
+read-only seed and package disks, and adds firmware debug output and
+bounded failure diagnostics. Incorrect boot order is a hypothesis, not
+a confirmed root cause. The corrected run is pending; no acceptance gate
+is promoted until its actual evidence is inspected. The private lab's
+network boundary and the public hosted workflows are unchanged.
