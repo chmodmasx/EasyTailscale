@@ -1,5 +1,8 @@
 //! Desktop integration contracts, independent of Iced and D-Bus.
 
+#[cfg(feature = "session-dbus")]
+pub mod session;
+
 /// A watcher name alone is insufficient: a registered host must be present.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayAvailability {

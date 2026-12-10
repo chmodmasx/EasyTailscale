@@ -706,6 +706,12 @@ version = "0.1.0-alpha.0"
 [[package]]
 name = "easy-tailscale-system-integration"
 version = "0.1.0-alpha.0"
+dependencies = [
+ "async-io",
+ "easy-tailscale-notifications",
+ "futures-lite",
+ "zbus",
+]
 
 [[package]]
 name = "easy-tailscale-tailscale-client"

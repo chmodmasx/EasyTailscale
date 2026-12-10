@@ -37,3 +37,19 @@ to exit normally until a usable tray is implemented. A daemon Running
 state is not a guarantee of peer reachability.
 
 No new dependencies or changes to normal GUI startup in this candidate.
+
+## Optional session-bus candidate (2026-12-10)
+
+Reuse the already locked zbus 5.19.0, async-io 2.6.0 and futures-lite
+2.6.1 in a single optional system-integration feature. No default/core
+feature graph change. Notifications contain only the typed Notice text;
+unique owner lookup avoids autostart of missing services. The asynchronous
+three-second deadline includes session connection and request; a missing
+server, unknown outcome and accepted request are distinct. No retry or
+claim that the notification was displayed. KDE-compatible watcher discovery
+checks the host property, not just the watcher's existence. Discovery alone
+never permits hiding the window. No tray item is registered yet.
+A private dbus-run-session integration test checks the real notification
+method payload and watcher host transitions without invoking a real desktop.
+Rust 1.88 locked build, strict lint and actual private bus evidence pending.
+No Iced wiring, app behavior or package changes in this candidate.

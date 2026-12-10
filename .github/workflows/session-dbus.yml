@@ -1,0 +1,33 @@
+name: Session D-Bus integration
+on:
+  push:
+    branches: ['development/wayland-only']
+    paths:
+      - 'crates/system-integration/**'
+      - 'crates/notifications/**'
+      - 'Cargo.lock'
+      - '.github/workflows/session-dbus.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  session:
+    if: github.ref == 'refs/heads/development/wayland-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.88.0 --profile minimal --component clippy --component rustfmt
+      - name: Compile and lint optional transport
+        run: |
+          cargo +1.88.0 clippy --locked -p easy-tailscale-system-integration --features session-dbus --all-targets -- -D warnings
+          cargo +1.88.0 test --locked -p easy-tailscale-system-integration --features session-dbus --no-run
+      - name: Exercise real D-Bus calls on a private bus
+        env:
+          EASYTAILSCALE_TEST_PRIVATE_BUS: '1'
+        run: timeout --kill-after=5s 60s dbus-run-session -- cargo +1.88.0 test --locked -p easy-tailscale-system-integration --features session-dbus --test session_bus -- --ignored --nocapture
+      - name: Format
+        run: cargo +1.88.0 fmt --all -- --check
