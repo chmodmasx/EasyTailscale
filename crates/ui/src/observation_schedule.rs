@@ -375,7 +375,10 @@ mod tests {
             assert!(schedule.begin_watch(tick).is_none());
             assert!(!schedule.signal(id));
             schedule.note_safety_tick(tick);
-            assert_eq!(schedule.take_device_read(tick, true), Some(DeviceRead::Safety));
+            assert_eq!(
+                schedule.take_device_read(tick, true),
+                Some(DeviceRead::Safety)
+            );
             assert!(schedule.finish_device_read(tick, false));
             assert_eq!(schedule.take_device_read(tick, true), None);
         }
