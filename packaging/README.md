@@ -9,3 +9,30 @@ Reuse a compatible installed daemon. Prefer the distribution's signed package or
 ## Updates and host variants
 
 EasyTailscale and Tailscale have independent release lifecycles. Never pin the host daemon to an obsolete security release, downgrade it, or change its package repository as an automatic repair. The official Linux documentation supports distribution-specific package managers. First native packaging target is a proposed DEB on Ubuntu/Debian-family systemd hosts; verify specific distributions and architecture before declaring support. Keep root-managed files separate from user preferences; installing/removing the UI must not unexpectedly stop, enable, reset, or uninstall an existing VPN. Non-systemd hosts, custom sockets and immutable distributions require capability-based handling; no blanket Linux support claim.
+
+## Internal Ubuntu 24.04 amd64 candidate (2026-12-10)
+
+The `deb/` directory now contains a development-only binary package builder,
+launcher and hosted CI acceptance test. The builder derives linked library
+relationships with dpkg-shlibdeps and explicitly adds Wayland/font runtime
+libraries. It uses the workspace version translated to Debian pre-release
+ordering (0.1.0~alpha.0), and packages only the native software-rendered
+GUI, desktop launcher and README. Tailscale is suggested, not required or
+installed automatically: the UI must also handle a missing daemon.
+No maintainer scripts, privileged helper, daemon, repository configuration,
+setuid files or automatic service operations are included. The placeholder
+maintainer address is intentionally non-deliverable; replace it and complete
+license/copyright, naming, icon and release review before distribution.
+
+CI builds on Ubuntu 24.04 with Rust 1.88.0 and the existing locked graph,
+checks package contents and ownership, installs the package in a disposable
+hosted runner, launches the installed binary as an ordinary user on headless
+native Wayland, validates preview QR decoding, removes the package and
+compares Tailscale package/service status before and after. This is not
+full-desktop or existing-enrolled-state acceptance. No binary artifacts
+are published; only test evidence is retained. Pending CI; no support or
+release claim. A separate private full-system install/removal gate remains
+required.
+
+References: [Debian package relationships](https://www.debian.org/doc/debian-policy/ch-relationships.html),
+[desktop entries](https://www.debian.org/doc/debian-policy/ch-opersys.html).
