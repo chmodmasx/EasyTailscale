@@ -26,8 +26,9 @@ or persistence of an enrolled daemon across an OS reboot.
 
 1. Offline distro package lifecycle: official Tailscale 1.106.4 amd64,
    signed APT metadata, exact package version, normal systemd service,
-   harmless local preference retained after a second cold boot on the
-   same disk, service stop/start, and package removal. No account, login
+   package, enabled service and state file retained after a second cold
+   boot on the same disk; unregistered profile resets as specified by
+   upstream; service stop/start and package removal. No account, login
    command, operator grant or production endpoint. This gate is staged
    in the private lab and is not yet a passing result.
 2. Separately test enrolled persistence and authorized traffic using only
@@ -86,3 +87,28 @@ Private lab candidate `52caaaa20efd4750cf5045a2b61f0da6bf27be99` removes
 After=cloud-final.service from the second-boot test unit, retaining
 After=tailscaled.service and the existing bounded assertions. No product
 code, daemon package, privilege, networking or timeout change. Pending CI.
+
+### Third attempt: unregistered profile semantics verified upstream
+
+Private run 48623801990 at lab commit `52caaaa` passed INSTALL_PASS and
+completed the second boot. The second-boot unit ran, but the assertion
+that the unregistered hostname preference survived the reboot failed
+(AssertionError, SECOND_BOOT_FAIL). The guest powered off; no stop/start
+or removal assertion was reached. Inspected artifact 16445262327.
+
+The pinned upstream implementation explains the invalid expectation:
+[v1.106.4 profiles.go](https://github.com/tailscale/tailscale/blob/v1.106.4/ipn/ipnlocal/profiles.go#L350-L356)
+requires a known node/user for a persistent profile; its
+[storage condition](https://github.com/tailscale/tailscale/blob/v1.106.4/ipn/ipnlocal/profiles.go#L546-L554)
+only writes preferences when the profile has a key, and
+[SwitchToNewProfile](https://github.com/tailscale/tailscale/blob/v1.106.4/ipn/ipnlocal/profiles.go#L835-L848)
+explicitly documents that a new profile remains unpersisted until login.
+
+Lab candidate `cfd8895f49f7a5acb2804dc7d359d4c34df323c8` replaces the
+incorrect assertion with two distinct assertions: the installed service
+and state file survive a cold boot, and the unregistered profile is
+logged out with default hostname and no running intent. Stop/start must
+also return a readable logged-out profile. Enrolled identity and
+preference persistence remain a separate mandatory acceptance gate, not
+waived or counted as passing. No production behavior or timeout changes.
+Pending CI.
