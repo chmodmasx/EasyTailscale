@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Run only inside a disposable hosted CI system. Never change tailscaled.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+[[ $# == 2 ]]
+package="$(realpath "$1")"
+mkdir -p "$2"
+out="$(realpath "$2")"
+tmp="$(mktemp -d)"
+installed=0
+cleanup() {
+  if ((installed)); then sudo dpkg -r easy-tailscale || true; fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+test "$(dpkg-deb -f "$package" Package)" = easy-tailscale
+test "$(dpkg-deb -f "$package" Architecture)" = amd64
+dpkg-deb -e "$package" "$tmp/control"
+dpkg-deb -x "$package" "$tmp/files"
+for script in preinst postinst prerm postrm triggers; do
+  test ! -e "$tmp/control/$script"
+done
+diff -u <(printf '%s\n' usr/bin/easy-tailscale-app usr/share/applications/easy-tailscale.desktop usr/share/doc/easy-tailscale/README.md) \
+  <(cd "$tmp/files"; find usr -type f | LC_ALL=C sort)
+test -z "$(find "$tmp/files" -type l -o -perm /6000)"
+desktop-file-validate "$tmp/files/usr/share/applications/easy-tailscale.desktop"
+snapshot() {
+  dpkg-query -W -f='${db:Status-Abbrev} ${Version}\n' tailscale 2>/dev/null || true
+  systemctl show tailscaled.service --property=LoadState,ActiveState,UnitFileState 2>/dev/null || true
+}
+snapshot > "$out/daemon-before.txt"
+if dpkg-query -W -f='${db:Status-Status}' easy-tailscale 2>/dev/null | grep -Fxq installed; then
+  echo 'Unexpected existing installation' >&2
+  exit 1
+fi
+installed=1
+sudo dpkg -i "$package"
+test "$(dpkg-query -W -f='${db:Status-Status}' easy-tailscale)" = installed
+test -x /usr/bin/easy-tailscale-app
+test "$(stat -c '%u:%g:%a' /usr/bin/easy-tailscale-app)" = 0:0:755
+test "$(id -u)" -ne 0
+bash tests/iced-smoke/capture-wayland.sh /usr/bin/easy-tailscale-app "$out/wayland"
+sudo dpkg -r easy-tailscale
+installed=0
+test ! -e /usr/bin/easy-tailscale-app
+test ! -e /usr/share/applications/easy-tailscale.desktop
+snapshot > "$out/daemon-after.txt"
+diff -u "$out/daemon-before.txt" "$out/daemon-after.txt"
+echo 'Internal DEB installation, native Wayland preview and removal: PASS' | tee "$out/result.txt"
