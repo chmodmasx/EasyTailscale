@@ -43,7 +43,7 @@ case "${1:-}" in
     ;;
   kvm|kvm-linux)
     # Capture the original permissions, then finish package preparation.
-    # Package installation/udev may replace or reset the device ACL.
+    # Keep diagnostics, but use the existing owning group instead of an ACL.
     if [[ -c /dev/kvm ]]; then
       stat -c 'KVM before packages: inode=%i owner=%u group=%g mode=%a' /dev/kvm | tee "$out/kvm-access.txt"
     else
@@ -57,8 +57,8 @@ case "${1:-}" in
     sudo bash tests/ci/install-apt.sh "${packages[@]}"
     bash -n tests/kvm/access.sh
     bash -n tests/kvm/linux-guest.sh
-    bash tests/kvm/access.sh after-packages 2>&1 | tee -a "$out/kvm-access.txt"
-    python3 tests/kvm/boot.py | tee "$out/kvm.txt"
+    if command -v udevadm >/dev/null; then sudo udevadm settle --timeout=30; fi
+    bash tests/kvm/access.sh probe 2>&1 | tee "$out/kvm.txt"
     if [[ "$1" == kvm-linux ]]; then
       bash tests/kvm/linux-guest.sh "$out"
     fi

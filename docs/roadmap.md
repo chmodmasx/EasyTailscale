@@ -92,3 +92,6 @@ Repeat baseline bf96add: 21/22 jobs passed; three recovery cycles passed (147741
 
 
 Baseline 0a69a7f: 21/22 jobs passed, all 17 enrolled jobs including normal polling roundtrip 147748192736 and repeated recovery 147748192614. KVM Linux job 147748191206 verified signature, checksum and overlay preparation after successful BIOS KVM probe, then failed with KVM Permission denied. New lab prepares all packages before narrowly scoped runner ACL setup, records device diagnostics, rechecks ACL and repeats actual KVM execution immediately before Linux boot. No guest success yet. IPN remains experimental.
+
+
+Baseline 5ce73f0: 4/5 triggered jobs passed (Rust core and M2a; desktop workflows not triggered). KVM lab 148776931262 failed again before Linux boot despite two successful BIOS probes. Device mode 0660, GID 993, runner UID 1001 outside owning group; named ACL was absent at second check. Exact cause of final permission denial not proven. Replace lab ACL strategy with fixed run-as runner UID + device kvm GID launch for both probes and guest; verify IDs and device open. No root QEMU or TCG. Linux guest unverified; pending CI. No production changes.

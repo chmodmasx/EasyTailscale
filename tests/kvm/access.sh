@@ -1,33 +1,56 @@
 #!/usr/bin/env bash
-# Grant only the current UID access to KVM on a disposable GitHub runner.
-# No world-writable device, group/session changes or root QEMU execution.
+# Fixed CI-only KVM launches. Use the device's normal owning group without
+# changing ACLs, global membership, device modes, or running QEMU as root.
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "$(id -u)" != 0 ]] || {
-  echo "KVM access helper is restricted to an unprivileged CI runner" >&2
+  echo "KVM helper is restricted to an unprivileged CI runner" >&2
   exit 2
 }
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "${1:-}" in
-  after-packages|before-linux) ;;
+  probe)
+    [[ "$#" == 1 ]] || exit 2
+    ;;
+  linux)
+    [[ "$#" == 2 ]] || exit 2
+    [[ -f guest.qcow2 && -f seed.img ]] || exit 2
+    serial="$(realpath -m "$2")"
+    [[ "$serial" == "${RUNNER_TEMP:?}/development-lab/linux-serial.log" ]] || exit 2
+    ;;
   *) exit 2 ;;
 esac
-echo "KVM access phase: $1"
-if command -v udevadm >/dev/null; then
-  sudo udevadm settle --timeout=30
-fi
 [[ -c /dev/kvm ]] || { echo "KVM: BLOCKED (device absent)" >&2; exit 1; }
-show_access() {
-  stat -c 'KVM device: inode=%i owner=%u group=%g mode=%a' /dev/kvm
-  getfacl -cpn /dev/kvm
-  id
+uid="$(id -u)"
+gid="$(getent group kvm | cut -d: -f3)"
+[[ "$gid" =~ ^[0-9]+$ && "$gid" != 0 && "$(stat -c %g /dev/kvm)" == "$gid" ]] || {
+  echo "KVM: BLOCKED (unexpected device group)" >&2
+  exit 1
 }
-check_access() {
-  python3 -c 'import os; os.close(os.open("/dev/kvm", os.O_RDWR))'
-}
-show_access
-if ! check_access; then
-  echo "KVM: applying runner-UID ACL"
-  sudo setfacl -m "u:$(id -u):rw" /dev/kvm
-fi
-show_access
-check_access || { echo "KVM: BLOCKED (device inaccessible)" >&2; exit 1; }
-echo "KVM access: PASS ($1)"
+echo "KVM access phase: $1"
+stat -c 'KVM device: inode=%i owner=%u group=%g mode=%a' /dev/kvm
+getfacl -cpn /dev/kvm
+id
+# sudo's run-as user is the existing non-root UID. The normal device group
+# is assigned to this invocation only; no usermod or chmod is performed.
+as_kvm=(sudo -n -u "#$uid" -g "#$gid" --)
+"${as_kvm[@]}" /usr/bin/python3 -c '
+import os, sys
+uid, gid = map(int, sys.argv[1:])
+assert uid != 0 and os.getuid() == os.geteuid() == uid
+assert os.getgid() == os.getegid() == gid
+os.close(os.open("/dev/kvm", os.O_RDWR))
+print(f"KVM access: PASS (uid={uid}, gid={gid})", flush=True)
+' "$uid" "$gid"
+case "$1" in
+  probe)
+    exec "${as_kvm[@]}" /usr/bin/python3 "$script_dir/boot.py"
+    ;;
+  linux)
+    # The same scoped group is active during the real QEMU launch. No TCG.
+    exec "${as_kvm[@]}" /usr/bin/timeout --kill-after=10s 300s /usr/bin/qemu-system-x86_64 \
+      -accel kvm -cpu host -smp 2 -m 2048 \
+      -drive file=guest.qcow2,format=qcow2,if=virtio \
+      -drive file=seed.img,format=raw,if=virtio,readonly=on \
+      -nic none -display none -monitor none -serial "file:$serial" -no-reboot
+    ;;
+esac
