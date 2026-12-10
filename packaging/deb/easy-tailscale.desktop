@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=EasyTailscale
+Comment=Unofficial desktop client for Tailscale
+Exec=/usr/bin/easy-tailscale-app
+Terminal=false
+Categories=Network;
+StartupNotify=true
