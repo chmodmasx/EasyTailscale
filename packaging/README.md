@@ -36,3 +36,15 @@ required.
 
 References: [Debian package relationships](https://www.debian.org/doc/debian-policy/ch-relationships.html),
 [desktop entries](https://www.debian.org/doc/debian-policy/ch-opersys.html).
+
+### Internal package evidence
+
+Commit `a37f0d55b3c327536a85c69390addc61e9dd8552` passed the hosted
+[DEB acceptance job](https://github.com/chmodmasx/EasyTailscale/actions/runs/48633298056),
+including dpkg installation, root-owned non-setuid executable, all four
+native Wayland preview surfaces, both QR decodes, removal and identical
+before/after Tailscale service/package observations. Artifact 16450157194
+retains evidence. The ELF executable was 32,587,304 bytes; libc6 >= 2.39
+is required by this build. This is not a release, not a full desktop or
+existing-enrolled-state test, and does not imply compatibility with older
+Ubuntu/Debian distributions. All five additional core/adapter jobs passed.
