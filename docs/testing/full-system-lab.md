@@ -112,3 +112,15 @@ also return a readable logged-out profile. Enrolled identity and
 preference persistence remain a separate mandatory acceptance gate, not
 waived or counted as passing. No production behavior or timeout changes.
 Pending CI.
+
+### Fourth and fifth attempts: service lifecycle partially verified
+
+Private runs 48627224177 and 48633013123 both passed INSTALL_PASS,
+SERVICE_REBOOT_PASS, UNREGISTERED_PROFILE_RESET_PASS and STOP_START_PASS.
+The latter also passed PRE_REMOVE_STOP_PASS. Package removal remains
+unverified: the second boot emitted SECOND_BOOT_FAIL after the pre-removal
+marker, but the serial artifact lacks dpkg output. No claim about the
+cause is justified. The next candidate uses synchronous console redirection
+instead of asynchronous tee, adds explicit removal start/error markers and
+bounds dpkg execution. The same package, guest isolation and assertions
+are preserved. Enrolled persistence remains pending.
