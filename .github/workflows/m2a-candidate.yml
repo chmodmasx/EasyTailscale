@@ -56,6 +56,10 @@ jobs:
   installed:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['1.104.7', '1.106.4']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -63,4 +67,6 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install 1.88.0 --profile minimal
       - name: Verify real installed-path adapter as unprivileged user
-        run: bash tests/tailscale/installed-status.sh
+        env:
+          FIXTURE_RELEASE: ${{ matrix.release }}
+        run: bash tests/tailscale/installed-status.sh "$FIXTURE_RELEASE"

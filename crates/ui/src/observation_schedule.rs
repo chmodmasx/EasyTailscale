@@ -364,6 +364,24 @@ mod tests {
     }
 
     #[test]
+    fn unsupported_watch_retains_five_second_safety_polling() {
+        let now = Instant::now();
+        let mut schedule = ObservationSchedule::new(now);
+        let id = schedule.begin_watch(now).unwrap();
+        assert!(schedule.finish_watch(id, WatchExit::Unsupported, now));
+        assert!(schedule.take_refresh(now, true));
+        for seconds in [5, 10, 15, 20, 25, 30, 60] {
+            let tick = now + Duration::from_secs(seconds);
+            assert!(schedule.begin_watch(tick).is_none());
+            assert!(!schedule.signal(id));
+            schedule.note_safety_tick(tick);
+            assert_eq!(schedule.take_device_read(tick, true), Some(DeviceRead::Safety));
+            assert!(schedule.finish_device_read(tick, false));
+            assert_eq!(schedule.take_device_read(tick, true), None);
+        }
+    }
+
+    #[test]
     fn terminal_and_uncertain_exits_disable_restarts_but_allow_refresh() {
         for exit in [
             WatchExit::Unsupported,

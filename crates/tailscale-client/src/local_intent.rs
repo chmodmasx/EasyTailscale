@@ -135,6 +135,35 @@ mod tests {
             client_unstable: false,
         };
         assert!(supported(report));
+        for release in [
+            Release {
+                major: 1,
+                minor: 106,
+                patch: 4,
+            },
+            Release {
+                major: 1,
+                minor: 104,
+                patch: 6,
+            },
+        ] {
+            assert!(!supported(VersionReport {
+                client: release,
+                daemon: Some(release),
+                ..report
+            }));
+            assert!(!supported(VersionReport {
+                daemon: Some(release),
+                ..report
+            }));
+            assert!(!supported(VersionReport {
+                client: release,
+                ..report
+            }));
+        }
+        report.client_unstable = true;
+        assert!(!supported(report));
+        report.client_unstable = false;
         report.client_development = true;
         assert!(!supported(report));
         report.client_development = false;
