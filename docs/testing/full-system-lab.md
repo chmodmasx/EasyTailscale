@@ -69,3 +69,20 @@ bounded failure diagnostics. Incorrect boot order is a hypothesis, not
 a confirmed root cause. The corrected run is pending; no acceptance gate
 is promoted until its actual evidence is inspected. The private lab's
 network boundary and the public hosted workflows are unchanged.
+
+### Second attempt: first boot passes; second-boot ordering correction
+
+Private lab commit `dfa328c5b6b9450f022b932245dd9d2f5fc70aaf` passed signed
+package preparation, installation of Tailscale 1.106.4, service activation,
+and setting and reading back the local hostname preference. The first
+guest powered off with INSTALL_PASS. The second boot started tailscaled
+successfully, but systemd explicitly removed easy-service-check.service
+from the transaction to break an ordering cycle involving multi-user.target
+and cloud-final.service. Both serial logs were inspected from the retained
+artifact. This establishes a fixture ordering defect; the second-boot
+preference, stop/start and removal checks have not yet passed.
+
+Private lab candidate `52caaaa20efd4750cf5045a2b61f0da6bf27be99` removes
+After=cloud-final.service from the second-boot test unit, retaining
+After=tailscaled.service and the existing bounded assertions. No product
+code, daemon package, privilege, networking or timeout change. Pending CI.
