@@ -2,6 +2,8 @@
 
 #[cfg(feature = "session-dbus")]
 pub mod session;
+#[cfg(feature = "session-dbus")]
+pub mod tray;
 
 /// A watcher name alone is insufficient: a registered host must be present.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

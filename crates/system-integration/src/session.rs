@@ -8,7 +8,7 @@ use zbus::{Connection, zvariant::Value};
 
 const LIMIT: Duration = Duration::from_secs(3);
 const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
-const WATCHER: &str = "org.kde.StatusNotifierWatcher";
+pub(crate) const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Delivery {
@@ -17,7 +17,7 @@ pub enum Delivery {
     Unconfirmed,
 }
 
-async fn bounded<T>(work: impl Future<Output = T>, timeout_value: T) -> T {
+pub(crate) async fn bounded<T>(work: impl Future<Output = T>, timeout_value: T) -> T {
     futures_lite::future::race(work, async {
         async_io::Timer::after(LIMIT).await;
         timeout_value
@@ -27,7 +27,7 @@ async fn bounded<T>(work: impl Future<Output = T>, timeout_value: T) -> T {
 
 // Resolve the unique bus name first: never activate a missing well-known
 // service or accidentally send to a replacement owner during this request.
-async fn owner(conn: &Connection, name: &str) -> zbus::Result<Option<String>> {
+pub(crate) async fn owner(conn: &Connection, name: &str) -> zbus::Result<Option<String>> {
     let bus = zbus::fdo::DBusProxy::new(conn).await?;
     let name = zbus::names::BusName::try_from(name)?;
     if !bus.name_has_owner(name.clone()).await? {
@@ -86,9 +86,7 @@ async fn notify_once(notice: Notice) -> zbus::Result<Delivery> {
 /// window. The KDE-compatible watcher convention is used by common hosts.
 pub async fn discover_tray() -> TrayAvailability {
     bounded(
-        async {
-            discover_once().await.unwrap_or(TrayAvailability::Unknown)
-        },
+        async { discover_once().await.unwrap_or(TrayAvailability::Unknown) },
         TrayAvailability::Unknown,
     )
     .await

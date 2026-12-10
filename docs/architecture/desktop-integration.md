@@ -53,3 +53,22 @@ A private dbus-run-session integration test checks the real notification
 method payload and watcher host transitions without invoking a real desktop.
 Rust 1.88 locked build, strict lint and actual private bus evidence pending.
 No Iced wiring, app behavior or package changes in this candidate.
+
+## Tray registration candidate
+
+The previous private-bus notification and discovery test passed, as did all
+17 enrolled jobs, both GUI builds and both compositor jobs. Three jobs
+failed only on a shared rustfmt hunk, corrected in this candidate.
+
+A dedicated session connection now exports org.kde.StatusNotifierItem at
+/StatusNotifierItem, with a system-theme network-vpn icon. Register only
+with an already-owned watcher reporting a host; verify the exact item ID
+in the registered-items list. A fresh bounded check detects host loss,
+watcher replacement and missing registration. Activate coalesces into a
+single local request; secondary activation, scroll and context menu do
+nothing. Explicit close closes the dedicated connection. No icon status
+updates, menu, window hiding, automatic re-registration or Iced wiring yet.
+A private-bus fixture tests registration, actual activation, host/item loss
+and connection close. No real KDE/GNOME rendering or focus guarantee.
+References: https://specifications.freedesktop.org/status-notifier-item/latest-single/
+and KDE plasma-workspace StatusNotifierWatcher/SNI source. Pending CI.
