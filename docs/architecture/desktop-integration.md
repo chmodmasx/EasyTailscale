@@ -1,0 +1,39 @@
+# Desktop integration: tray and notifications
+
+2026-12-10 — candidate policy, not a desktop integration release.
+
+## Decision
+
+Use session D-Bus StatusNotifierItem for the native Wayland tray and
+freedesktop desktop notifications for notices. KDE supplies a host;
+GNOME must be checked for a compatible host (often an extension).
+Do not fall back to an X11 tray or require GTK/Qt for the Iced window.
+See [SNI specification](https://specifications.freedesktop.org/status-notifier-item/latest-single/),
+[KDE implementation](https://api.kde.org/kstatusnotifieritem.html),
+and [Iced 0.14 close requests](https://docs.rs/iced/0.14.0/iced/window/struct.Settings.html).
+
+## Implemented policy
+
+The notifications crate has opt-in, typed redacted notices, first-sample
+suppression, unknown-state baseline reset, duplicate suppression,
+30-second burst suppression and a no-op sink. No GUI, D-Bus, dependency
+or service operation is included. The system-integration crate has an
+independent close/restore policy: only explicit opt-in and a confirmed
+registered tray host/item permit hiding the window. Loss of registration
+while hidden must restore it; explicit Quit always exits only the UI.
+These are deterministic policy tests, not runtime proof.
+
+## Next acceptance gate
+
+Select and pin a Rust D-Bus transport after evaluating the locked graph,
+Rust 1.88 MSRV, native Wayland and cancellation behavior. Test registration,
+watcher loss, host loss, activation and unregister against a private
+session bus, then actual KDE and GNOME environments. Notification delivery
+must be asynchronous/bounded, with no account names, peers, addresses,
+keys or authorization URLs; a transport error must not change VPN state.
+No background autostart, persistent worker, implicit login, or mutation
+from a tray icon until independently reviewed. Closing the window continues
+to exit normally until a usable tray is implemented. A daemon Running
+state is not a guarantee of peer reachability.
+
+No new dependencies or changes to normal GUI startup in this candidate.
