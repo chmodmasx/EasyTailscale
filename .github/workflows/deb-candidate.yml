@@ -1,0 +1,56 @@
+name: Internal DEB candidate
+on:
+  push:
+    branches: ['development/wayland-only']
+    paths:
+      - 'packaging/deb/**'
+      - '.github/workflows/deb-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deb:
+    if: github.ref == 'refs/heads/development/wayland-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install build and test dependencies
+        run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev sway grim jq imagemagick zbar-tools fonts-dejavu-core dpkg-dev binutils desktop-file-utils libwayland-cursor0
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Compile locked Wayland client
+        run: |
+          bash tests/ci/check-wayland-features.sh desktop "$RUNNER_TEMP/deb-features.txt"
+          cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
+      - name: Build and inspect internal DEB
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/deb-evidence"
+          bash -n packaging/deb/build.sh
+          bash -n packaging/deb/test.sh
+          bash packaging/deb/build.sh target/debug/easy-tailscale-app "$RUNNER_TEMP/deb-candidate" | tee "$RUNNER_TEMP/deb-evidence/package.txt"
+      - name: Install, launch and remove UI package
+        run: |
+          set -euo pipefail
+          packages=("$RUNNER_TEMP"/deb-candidate/*.deb)
+          test "${#packages[@]}" = 1
+          bash packaging/deb/test.sh "${packages[0]}" "$RUNNER_TEMP/deb-evidence"
+      - name: Retain test evidence only (no binary distribution)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: internal-deb-evidence
+          path: |
+            ${{ runner.temp }}/deb-evidence/
+            ${{ runner.temp }}/deb-features.txt
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove internal binary package
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/deb-candidate"
