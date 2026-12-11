@@ -31,6 +31,7 @@ jobs:
       - name: Check experimental feature
         run: |
           cargo +1.88.0 clippy --locked -p easy-tailscale-app -p easy-tailscale-ui --features easy-tailscale-app/experimental-tray --all-targets -- -D warnings
+          cargo +1.88.0 test --locked -p easy-tailscale-ui --features experimental-tray --lib
           cargo +1.88.0 build --locked -p easy-tailscale-app --features experimental-tray
       - name: Real native Wayland window lifecycle on private D-Bus
         run: |

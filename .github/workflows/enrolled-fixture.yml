@@ -5,6 +5,7 @@ on:
     branches: [main, 'development/m2a-readonly', 'development/wayland-only']
     paths:
       - 'tests/tailscale/**'
+      - 'tests/tray/**'
       - 'tests/wayland/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
