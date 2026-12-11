@@ -149,3 +149,33 @@ record its SHA-256 and compile tests with the same selected feature. Add
 ldd checks and stage-specific fixed-category diagnostics. The product
 code, daemon isolation, assertion criteria and timeouts are unchanged.
 Pending corrected run.
+
+## Persistent preferences candidate (2026-12-11)
+
+The corrected 1f9e9b1 candidate passed all 23 jobs, including actual daemon
+transitions with notifications off, one Stopped notice while no surface
+was mapped, no duplicate, and UI exit preserving Running
+(run 48781460572, job 149970685895). This validates synthetic private bus
+receipt, not visual display in a physical desktop session.
+
+New managed desktop mode --desktop-settings (experimental-tray feature)
+loads versioned non-secret preferences from the XDG configuration base
+(absolute XDG_CONFIG_HOME or absolute HOME/.config), at
+easy-tailscale/preferences.conf. Only theme, close_to_tray and
+notifications are stored. Missing file uses System/false/false; invalid,
+future-version or unreadable input is preserved and disables writes.
+The app never saves implicitly. An explicit Save preferences operation
+writes on one worker with a private temporary file, sync and same-directory
+atomic rename. Existing directory permissions are not changed. An ordinary
+external edit since load prevents overwrite; simultaneous multi-instance
+writes are not transactionally coordinated. Atomic replacement is not a
+claim of power-loss durability. Changes are session-local until saved.
+The managed mode registers a tray item when available, but closing to tray
+requires explicit preference plus the established host/action guards.
+Ordinary desktop, preview, IPN and previous tray arguments remain unchanged.
+No system configuration or daemon state is read/written by this module.
+Five storage tests and two managed desktop startup cases are staged.
+The hosted fixture verifies default close, absence of implicit creation,
+loaded close-to-tray behavior and no file rewrite. Real user interaction
+with Save and full Plasma/GNOME sessions remain separate gates. Pending CI.
+Reference: https://specifications.freedesktop.org/basedir/latest/ .

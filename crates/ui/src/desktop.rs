@@ -4,7 +4,7 @@
 #[path = "tray_desktop.rs"]
 mod tray_desktop;
 #[cfg(feature = "experimental-tray")]
-pub use tray_desktop::run as run_experimental_tray;
+pub use tray_desktop::{run as run_experimental_tray, run_settings};
 
 use crate::enrollment_observation::EnrollmentObservation;
 use crate::ipn_runtime::{Runtime, WatchProbe};

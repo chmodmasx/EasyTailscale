@@ -726,6 +726,7 @@ dependencies = [
 name = "easy-tailscale-ui"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "easy-tailscale-configuration",
  "easy-tailscale-core",
  "easy-tailscale-design-system",
  "easy-tailscale-notifications",

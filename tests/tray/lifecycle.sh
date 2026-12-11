@@ -85,3 +85,52 @@ echo 'Watcher loss: restores surface PASS'
 close_window
 wait_exit
 echo 'After watcher loss: close exits PASS'
+
+# Dedicated XDG base; never access the runner user's own preferences.
+export XDG_CONFIG_HOME="$out/xdg-config"
+mkdir -p "$XDG_CONFIG_HOME/easy-tailscale"
+config="$XDG_CONFIG_HOME/easy-tailscale/preferences.conf"
+title='EasyTailscale — Desktop settings'
+rm -f "$out/item-name"
+/usr/bin/python3 "$(dirname "$0")/watcher.py" "$out/item-name" >"$out/settings-watcher.log" 2>&1 &
+watcher=$!
+for _ in $(seq 1 100); do
+  if grep -qx READY "$out/settings-watcher.log"; then break; fi
+  kill -0 "$watcher"
+  sleep .1
+done
+grep -qx READY "$out/settings-watcher.log"
+"$binary" --desktop-settings >"$out/settings-default.log" 2>&1 &
+client=$!
+wait_native_surface "$client" "$title"
+sleep 4
+close_window
+wait_exit
+test ! -e "$config"
+echo 'Fresh desktop preferences: safe defaults and no implicit write PASS'
+printf 'version=1\ntheme=dark\nclose_to_tray=true\nnotifications=false\n' >"$config"
+cp "$config" "$out/preferences-before.conf"
+rm -f "$out/item-name"
+"$binary" --desktop-settings >"$out/settings-loaded.log" 2>&1 &
+client=$!
+wait_native_surface "$client" "$title"
+for _ in $(seq 1 100); do
+  if [[ -s "$out/item-name" ]]; then break; fi
+  kill -0 "$client"
+  sleep .1
+done
+name="$(cat "$out/item-name")"
+[[ "$name" =~ ^:[0-9]+\.[0-9]+$ ]]
+sleep 2
+close_window
+wait_hidden
+busctl --user call "$name" /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0
+wait_native_surface "$client" "$title"
+kill "$watcher"
+wait "$watcher" || true
+watcher=""
+sleep 5
+close_window
+wait_exit
+cmp "$config" "$out/preferences-before.conf"
+echo 'Saved desktop preferences: tray behavior restored without rewriting file PASS'

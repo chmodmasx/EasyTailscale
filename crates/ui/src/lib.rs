@@ -10,7 +10,7 @@ mod views;
 #[cfg(feature = "desktop")]
 pub use desktop::run;
 #[cfg(feature = "experimental-tray")]
-pub use desktop::run_experimental_tray;
+pub use desktop::{run_experimental_tray, run_settings};
 
 #[cfg(feature = "desktop")]
 mod readout;
@@ -46,3 +46,6 @@ pub use ipn_runtime::WatchProbe;
 
 #[cfg(feature = "experimental-tray")]
 mod tray_notifications;
+
+#[cfg(feature = "experimental-tray")]
+mod tray_settings;

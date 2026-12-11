@@ -3,6 +3,8 @@
 
 use super::{ActionProbe, EnrollmentProbe, PendingProbe, Probe, model};
 use crate::tray_notifications::Runtime as NotificationRuntime;
+use crate::tray_settings::{Settings, persisted_theme, theme_choice};
+use easy_tailscale_configuration::{Error as ConfigError, Preferences};
 use easy_tailscale_system_integration::session::notify;
 use easy_tailscale_system_integration::tray::TrayItem;
 use easy_tailscale_system_integration::{CloseDecision, TrayAvailability, close_decision};
@@ -29,6 +31,9 @@ enum Message {
     Quit,
     Notifications(bool),
     NoticeCompleted,
+    CloseToTray(bool),
+    SaveSettings,
+    SettingsSaved(Preferences, Result<(), ConfigError>),
 }
 
 struct State {
@@ -38,6 +43,8 @@ struct State {
     registered: bool,
     notifications: NotificationRuntime,
     started: Instant,
+    close_to_tray: bool,
+    settings: Option<Settings>,
 }
 
 impl State {
@@ -75,15 +82,32 @@ impl State {
         }
     }
 
+    fn preferences(&self) -> Preferences {
+        Preferences {
+            theme: persisted_theme(self.demo.choice),
+            close_to_tray: self.close_to_tray,
+            notifications: self.notifications.enabled(),
+        }
+    }
+
+    fn saving(&self) -> bool {
+        self.settings.as_ref().is_some_and(|settings| settings.saving)
+    }
+
     fn can_hide(&self) -> bool {
-        self.demo.page == model::Page::Devices
+        self.close_to_tray
+            && self.demo.page == model::Page::Devices
             && !self.demo.action.busy()
             && !self.demo.action.confirming()
             && !self.demo.pending.busy()
     }
 }
 
-fn boot(probe: Probe, notifications_enabled: bool) -> (State, Task<Message>) {
+fn boot(
+    probe: Probe,
+    notifications_enabled: bool,
+    settings: Option<Settings>,
+) -> (State, Task<Message>) {
     let (demo, initial) = super::boot(false, probe, None);
     let mut state = State {
         demo,
@@ -92,8 +116,16 @@ fn boot(probe: Probe, notifications_enabled: bool) -> (State, Task<Message>) {
         registered: false,
         notifications: NotificationRuntime::default(),
         started: Instant::now(),
+        close_to_tray: true,
+        settings,
     };
-    state.notifications.set_enabled(notifications_enabled);
+    if let Some(settings) = &state.settings {
+        state.close_to_tray = settings.saved.close_to_tray;
+        state.demo.choice = theme_choice(settings.saved.theme);
+        state.notifications.set_enabled(settings.saved.notifications);
+    } else {
+        state.notifications.set_enabled(notifications_enabled);
+    }
     let open = state.open();
     let register = Task::perform(
         async {
@@ -144,6 +176,24 @@ fn update(
             state.notifications.set_enabled(enabled);
             Task::none()
         }
+        Message::CloseToTray(enabled) => {
+            state.close_to_tray = enabled;
+            Task::none()
+        }
+        Message::SaveSettings => {
+            let current = state.preferences();
+            state.settings.as_mut().map_or_else(Task::none, |settings| {
+                settings
+                    .save(current)
+                    .map(|(saved, result)| Message::SettingsSaved(saved, result))
+            })
+        }
+        Message::SettingsSaved(saved, result) => {
+            if let Some(settings) = &mut state.settings {
+                settings.complete(saved, result);
+            }
+            Task::none()
+        }
         Message::NoticeCompleted => {
             state.notifications.completed();
             Task::none()
@@ -167,6 +217,9 @@ fn update(
             Task::batch([restore, state.sample()])
         }
         Message::CloseRequested(id) if state.window == Some(id) => {
+            if state.saving() {
+                return Task::none();
+            }
             let availability = if state.registered {
                 TrayAvailability::RegisteredHost
             } else {
@@ -189,7 +242,7 @@ fn update(
                 iced::exit()
             }
         }
-        Message::Quit => iced::exit(),
+        Message::Quit if !state.saving() => iced::exit(),
         Message::Opened(id) => {
             if state.window != Some(id) {
                 window::close(id)
@@ -203,10 +256,30 @@ fn update(
 
 fn view(state: &State, _: window::Id) -> Element<'_, Message> {
     use iced::widget::{button, column, row, text, toggler};
-    let label = if state.registered {
+    let label = if state.registered && state.close_to_tray {
         "Tray active (experimental)"
+    } else if state.registered {
+        "Closing exits"
     } else {
         "Tray unavailable — closing exits"
+    };
+    let settings_panel: Element<'_, Message> = if let Some(settings) = &state.settings {
+        row![
+            toggler(state.close_to_tray)
+                .label("Close to tray")
+                .on_toggle(Message::CloseToTray),
+            button("Save preferences").on_press_maybe(
+                settings
+                    .can_save(state.preferences())
+                    .then_some(Message::SaveSettings)
+            ),
+            text(settings.status).size(12),
+        ]
+        .spacing(12)
+        .padding(8)
+        .into()
+    } else {
+        iced::widget::space::vertical().height(0).into()
     };
     column![
         row![
@@ -214,10 +287,11 @@ fn view(state: &State, _: window::Id) -> Element<'_, Message> {
             toggler(state.notifications.enabled())
                 .label("Notifications")
                 .on_toggle(Message::Notifications),
-            button("Quit").on_press(Message::Quit)
+            button("Quit").on_press_maybe((!state.saving()).then_some(Message::Quit))
         ]
         .spacing(12)
         .padding(8),
+        settings_panel,
         super::view(&state.demo).map(Message::Ui),
     ]
     .into()
@@ -238,14 +312,39 @@ pub fn run(
     enrollment: EnrollmentProbe,
     action: ActionProbe,
 ) -> iced::Result {
+    run_mode(notifications_enabled, None, probe, pending, enrollment, action)
+}
+
+pub fn run_settings(
+    probe: Probe,
+    pending: PendingProbe,
+    enrollment: EnrollmentProbe,
+    action: ActionProbe,
+) -> iced::Result {
+    run_mode(false, Some(Settings::load()), probe, pending, enrollment, action)
+}
+
+fn run_mode(
+    notifications_enabled: bool,
+    settings: Option<Settings>,
+    probe: Probe,
+    pending: PendingProbe,
+    enrollment: EnrollmentProbe,
+    action: ActionProbe,
+) -> iced::Result {
+    let title = if settings.is_some() {
+        "EasyTailscale — Desktop settings"
+    } else {
+        "EasyTailscale — Tray experiment"
+    };
     iced::daemon(
-        move || boot(probe, notifications_enabled),
+        move || boot(probe, notifications_enabled, settings.clone()),
         move |state: &mut State, message| {
             update(state, message, probe, pending, enrollment, action)
         },
         view,
     )
-    .title("EasyTailscale — Tray experiment")
+    .title(title)
     .theme(|state: &State, _| -> Theme { super::theme(&state.demo) })
     .subscription(subscription)
     .run()
