@@ -12,7 +12,7 @@ cleanup() {
   local rc=$?
   if ((rc)); then
     printf 'Notification fixture failed: %s (exit %s)\n' "$stage" "$rc" >&2
-    for log in disabled enabled sway watcher; do
+    for log in disabled enabled managed-save managed-reopen sway watcher; do
       [[ -f "$work/$log.log" ]] || continue
       # Fixed categories only; do not dump raw daemon or authorization data.
       for marker in "Usage: easy-tailscale-app" "Unable to start" "panic" "event loop" "Wayland" "not found" "Permission denied"; do
@@ -157,3 +157,92 @@ close_window
 wait_exit
 await_daemon Running
 echo 'Notifications: UI exit leaves real daemon Running PASS'
+
+# Repeat with the integrated desktop entrypoint, saving via the real GUI
+# before restarting. Reset the private notification oracle between cases.
+stage=managed-oracle
+kill "$notifier"
+wait "$notifier" || true
+notifier=""
+/usr/bin/python3 /usr/local/bin/notifications.py >"$work/notice.log" 2>&1 &
+notifier=$!
+wait_ready "$notifier" "$work/notice.log"
+export XDG_CONFIG_HOME="$work/managed-config"
+config="$XDG_CONFIG_HOME/easy-tailscale/preferences.conf"
+title='EasyTailscale — Desktop settings'
+start_pointer /usr/local/bin/fixture-pointer
+click_at() {
+  swaymsg -q seat seat0 cursor set "$1" "$2"
+  sleep .15
+  swaymsg -q seat seat0 cursor press button1
+  sleep .15
+  swaymsg -q seat seat0 cursor release button1
+  swaymsg -q seat seat0 cursor set 790 10
+}
+stage=managed-save
+/usr/local/bin/easy-tailscale-app --desktop-settings >"$work/managed-save.log" 2>&1 &
+client=$!
+wait_native_surface "$client" "$title"
+sleep 6
+assert_no_notice
+test ! -e "$config"
+click_at 85 24
+click_at 252 24
+test ! -e "$config"
+click_at 435 24
+for _ in $(seq 1 100); do
+  kill -0 "$client"
+  if [[ -f "$config" ]]; then break; fi
+  sleep .1
+done
+printf 'version=1\ntheme=system\nclose_to_tray=true\nnotifications=true\n' >"$work/expected.conf"
+cmp "$config" "$work/expected.conf"
+test "$(stat -c '%a' "$config")" = 600
+sleep 1
+close_window
+wait_exit
+assert_no_notice
+echo 'Managed notification opt-in saved by native GUI: PASS'
+
+stage=managed-reopen
+rm -f "$work/item-name"
+/usr/bin/python3 /usr/local/bin/notification-watcher.py "$work/item-name" >"$work/watcher.log" 2>&1 &
+watcher=$!
+wait_ready "$watcher" "$work/watcher.log"
+/usr/local/bin/easy-tailscale-app --desktop-settings >"$work/managed-reopen.log" 2>&1 &
+client=$!
+wait_native_surface "$client" "$title"
+for _ in $(seq 1 100); do
+  if [[ -s "$work/item-name" ]]; then break; fi
+  kill -0 "$client"
+  sleep .1
+done
+name="$(cat "$work/item-name")"
+[[ "$name" =~ ^:[0-9]+\.[0-9]+$ ]]
+sleep 6
+assert_no_notice
+stage=managed-hidden-notification
+close_window
+wait_hidden
+disconnect
+for _ in $(seq 1 100); do
+  kill -0 "$client"
+  kill -0 "$notifier"
+  if grep -qx 'NOTICE Stopped' "$work/notice.log"; then break; fi
+  sleep .1
+done
+grep -qx 'NOTICE Stopped' "$work/notice.log"
+sleep 7
+[[ "$(cat "$work/notice.log")" == $'READY\nNOTICE Stopped' ]]
+if visible; then exit 1; fi
+echo 'Persisted notification preference after restart: actual Stopped while hidden PASS'
+stage=managed-restore-exit
+reconnect
+busctl --user call "$name" /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0
+wait_native_surface "$client" "$title"
+sleep 2
+click_at 572 24
+wait_exit
+cmp "$config" "$work/expected.conf"
+await_daemon Running
+echo 'Managed desktop restart, explicit Quit and unchanged preferences/daemon: PASS'

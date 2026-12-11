@@ -49,6 +49,7 @@ jobs:
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
+          bash -n tests/tailscale/gui-notifications.sh
           bash -n tests/tailscale/gui-ipn.sh
           bash -n tests/tailscale/gui-ipn-recovery.sh
           bash -n tests/tailscale/ipn-recovery-fixture.sh
@@ -98,6 +99,7 @@ jobs:
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
+          bash -n tests/tailscale/gui-notifications.sh
           bash -n tests/tailscale/gui-ipn.sh
           bash -n tests/tailscale/gui-ipn-recovery.sh
           bash -n tests/tailscale/ipn-recovery-fixture.sh
@@ -149,6 +151,7 @@ jobs:
           bash -n tests/tailscale/enrolled-status.sh
           bash -n tests/tailscale/capture-normal.sh
           bash -n tests/tailscale/gui-actions.sh
+          bash -n tests/tailscale/gui-notifications.sh
           bash -n tests/tailscale/gui-ipn.sh
           bash -n tests/tailscale/gui-ipn-recovery.sh
           bash -n tests/tailscale/ipn-recovery-fixture.sh

@@ -222,3 +222,20 @@ with the installed binary and explicit launcher flag. Default preferences,
 normal CLI startup, IPN opt-in and daemon permissions are unchanged.
 Pending CI for the follow-up. Persisted notification delivery after
 restart and complete real desktop acceptance remain separate gates.
+
+### Persistent notification acceptance follow-up
+
+Candidate 17003fc: the integrated DEB and standalone tray acceptance jobs
+passed, including real Dark selection, persisted theme, rendered restoration,
+preview QR and package removal. Five unrelated jobs stopped during Docker
+Hub pulls (HTTP 500 or authentication timeout), before testing product code.
+Failed jobs were requested again without repeating successful jobs.
+
+Extend the existing enrolled notification fixture, retaining both original
+experimental-mode cases. Reset its private oracle, use a fresh XDG directory,
+save notification and tray opt-in via real pointer input, exit, restart the
+managed entrypoint without a notification flag, then verify no startup
+notice and exactly one Stopped notice from a real daemon transition while
+hidden. Restore, explicitly Quit, compare preferences, and confirm the
+daemon is Running. This adds no product hooks or production changes.
+Pending CI; private bus receipt is not proof of visual desktop delivery.
