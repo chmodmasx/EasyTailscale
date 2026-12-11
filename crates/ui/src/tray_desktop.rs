@@ -66,7 +66,10 @@ impl State {
 
     fn notify_observation(&mut self) -> Task<Message> {
         let elapsed = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        match self.notifications.observe(self.demo.report.as_ref(), elapsed) {
+        match self
+            .notifications
+            .observe(self.demo.report.as_ref(), elapsed)
+        {
             Some(notice) => Task::perform(notify(notice), |_| Message::NoticeCompleted),
             None => Task::none(),
         }
@@ -121,9 +124,15 @@ fn update(
                 model::Message::LocalActionFinished(_) => state.demo.action.busy(),
                 _ => false,
             };
-            let ordinary =
-                super::update_with_events(&mut state.demo, message, probe, pending, enrollment, action)
-                    .map(Message::Ui);
+            let ordinary = super::update_with_events(
+                &mut state.demo,
+                message,
+                probe,
+                pending,
+                enrollment,
+                action,
+            )
+            .map(Message::Ui);
             let notice = if accepted {
                 state.notify_observation()
             } else {

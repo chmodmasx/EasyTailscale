@@ -23,7 +23,10 @@ impl Runtime {
     }
 
     pub fn observe(&mut self, report: Option<&StatusReport>, elapsed_ms: u64) -> Option<Notice> {
-        let state = match report.and_then(|report| report.as_ref().ok()).map(|r| r.state) {
+        let state = match report
+            .and_then(|report| report.as_ref().ok())
+            .map(|r| r.state)
+        {
             Some(BackendState::Running) => ObservedState::Running,
             Some(BackendState::Stopped) => ObservedState::Stopped,
             Some(BackendState::NeedsLogin) => ObservedState::NeedsLogin,
