@@ -12,4 +12,10 @@ COPY ci/install-apt.sh /tmp/install-apt.sh
 RUN bash /tmp/install-apt.sh python3 \
     && rm -rf /var/lib/apt/lists/* /tmp/install-apt.sh
 
+# D-Bus and Python mock servers are required only for the notification gate.
+FROM base AS notifications
+COPY ci/install-apt.sh /tmp/install-apt.sh
+RUN bash /tmp/install-apt.sh dbus python3-dbus python3-gi \
+    && rm -rf /var/lib/apt/lists/* /tmp/install-apt.sh
+
 FROM base AS normal

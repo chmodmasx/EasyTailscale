@@ -98,3 +98,33 @@ VPN controls. Explicit Quit exits only the UI. A distinct hosted test
 uses private D-Bus and headless Sway with a synthetic watcher, checking
 no-host exit, surface destruction with live process, activation, host-loss
 restore, and normal exit afterwards. All new behavior is pending CI.
+
+## Experimental notification composition (2026-12-11)
+
+Previous candidate c6d6fa9: the native Wayland tray lifecycle job passed
+all five scenarios; all 17 enrolled, GUI and compositor jobs passed.
+Three jobs failed only on shared rustfmt hunks. These exact changes are
+applied in the new candidate. No complete desktop-session claim.
+
+The experimental shell now offers a session-local notification toggle,
+disabled by default. The explicit --experimental-tray-notifications launch
+argument is an opt-in for the experimental build and repeatable testing.
+Only status reads and action reconciliation accepted by the existing model
+enter the notification coordinator; stale results do not. QR comparison
+reports are deliberately not a direct notification source. The coordinator
+maps to fixed typed notices, resets on unknown/transitional observations,
+uses monotonic elapsed time, allows one in-flight asynchronous delivery,
+suppresses bursts, and never queues or retries old events. Disabling stops
+new dispatch but cannot recall a request already sent. No automatic login,
+network mutation, new polling timer, background autostart or persistence of
+the preference. Default desktop and DEB launcher remain unchanged.
+
+Three deterministic composition tests and a separate desktop-notifications
+matrix scenario are staged. The latter reuses the two official enrolled
+daemons and synthetic control server in the existing network-none container,
+adds a private session bus with two synthetic desktop services, and checks
+that actual disconnect/reconnect transitions remain silent by default,
+that explicit opt-in delivers the exact fixed Stopped notice while the
+window is absent, that repeated reads do not duplicate it, and that UI
+exit preserves the actual Running state. Synthetic notification receipt is
+not evidence of visual rendering on a physical KDE/GNOME session. Pending CI.

@@ -2,10 +2,12 @@
 //! A Wayland surface is destroyed/recreated rather than hidden/unminimized.
 
 use super::{ActionProbe, EnrollmentProbe, PendingProbe, Probe, model};
-use easy_tailscale_system_integration::{CloseDecision, TrayAvailability, close_decision};
+use crate::tray_notifications::Runtime as NotificationRuntime;
+use easy_tailscale_system_integration::session::notify;
 use easy_tailscale_system_integration::tray::TrayItem;
+use easy_tailscale_system_integration::{CloseDecision, TrayAvailability, close_decision};
 use iced::{Element, Subscription, Task, Theme, window};
-use std::{fmt, sync::Arc};
+use std::{fmt, sync::Arc, time::Instant};
 
 #[derive(Clone)]
 struct Handle(Arc<TrayItem>);
@@ -25,6 +27,8 @@ enum Message {
     CloseRequested(window::Id),
     Closed(window::Id),
     Quit,
+    Notifications(bool),
+    NoticeCompleted,
 }
 
 struct State {
@@ -32,6 +36,8 @@ struct State {
     window: Option<window::Id>,
     tray: Option<Handle>,
     registered: bool,
+    notifications: NotificationRuntime,
+    started: Instant,
 }
 
 impl State {
@@ -58,6 +64,14 @@ impl State {
         )
     }
 
+    fn notify_observation(&mut self) -> Task<Message> {
+        let elapsed = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        match self.notifications.observe(self.demo.report.as_ref(), elapsed) {
+            Some(notice) => Task::perform(notify(notice), |_| Message::NoticeCompleted),
+            None => Task::none(),
+        }
+    }
+
     fn can_hide(&self) -> bool {
         self.demo.page == model::Page::Devices
             && !self.demo.action.busy()
@@ -66,20 +80,30 @@ impl State {
     }
 }
 
-fn boot(probe: Probe) -> (State, Task<Message>) {
+fn boot(probe: Probe, notifications_enabled: bool) -> (State, Task<Message>) {
     let (demo, initial) = super::boot(false, probe, None);
     let mut state = State {
         demo,
         window: None,
         tray: None,
         registered: false,
+        notifications: NotificationRuntime::default(),
+        started: Instant::now(),
     };
+    state.notifications.set_enabled(notifications_enabled);
     let open = state.open();
     let register = Task::perform(
-        async { TrayItem::register().await.map(|item| Handle(Arc::new(item))) },
+        async {
+            TrayItem::register()
+                .await
+                .map(|item| Handle(Arc::new(item)))
+        },
         Message::Registered,
     );
-    (state, Task::batch([open, initial.map(Message::Ui), register]))
+    (
+        state,
+        Task::batch([open, initial.map(Message::Ui), register]),
+    )
 }
 
 fn update(
@@ -92,8 +116,28 @@ fn update(
 ) -> Task<Message> {
     match message {
         Message::Ui(message) => {
-            super::update_with_events(&mut state.demo, message, probe, pending, enrollment, action)
-                .map(Message::Ui)
+            let accepted = match &message {
+                model::Message::StatusRead(_) => state.demo.reading,
+                model::Message::LocalActionFinished(_) => state.demo.action.busy(),
+                _ => false,
+            };
+            let ordinary =
+                super::update_with_events(&mut state.demo, message, probe, pending, enrollment, action)
+                    .map(Message::Ui);
+            let notice = if accepted {
+                state.notify_observation()
+            } else {
+                Task::none()
+            };
+            Task::batch([ordinary, notice])
+        }
+        Message::Notifications(enabled) => {
+            state.notifications.set_enabled(enabled);
+            Task::none()
+        }
+        Message::NoticeCompleted => {
+            state.notifications.completed();
+            Task::none()
         }
         Message::Registered(handle) => {
             state.registered = handle.is_some();
@@ -119,12 +163,7 @@ fn update(
             } else {
                 TrayAvailability::Unavailable
             };
-            match close_decision(
-                state.can_hide(),
-                availability,
-                state.tray.is_some(),
-                false,
-            ) {
+            match close_decision(state.can_hide(), availability, state.tray.is_some(), false) {
                 CloseDecision::Hide => {
                     state.window = None;
                     window::close(id)
@@ -154,16 +193,22 @@ fn update(
 }
 
 fn view(state: &State, _: window::Id) -> Element<'_, Message> {
-    use iced::widget::{button, column, row, text};
+    use iced::widget::{button, column, row, text, toggler};
     let label = if state.registered {
         "Tray active (experimental)"
     } else {
         "Tray unavailable — closing exits"
     };
     column![
-        row![text(label), button("Quit").on_press(Message::Quit)]
-            .spacing(12)
-            .padding(8),
+        row![
+            text(label),
+            toggler(state.notifications.enabled())
+                .label("Notifications")
+                .on_toggle(Message::Notifications),
+            button("Quit").on_press(Message::Quit)
+        ]
+        .spacing(12)
+        .padding(8),
         super::view(&state.demo).map(Message::Ui),
     ]
     .into()
@@ -178,13 +223,14 @@ fn subscription(state: &State) -> Subscription<Message> {
 }
 
 pub fn run(
+    notifications_enabled: bool,
     probe: Probe,
     pending: PendingProbe,
     enrollment: EnrollmentProbe,
     action: ActionProbe,
 ) -> iced::Result {
     iced::daemon(
-        move || boot(probe),
+        move || boot(probe, notifications_enabled),
         move |state: &mut State, message| {
             update(state, message, probe, pending, enrollment, action)
         },

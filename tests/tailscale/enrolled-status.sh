@@ -8,7 +8,7 @@ desktop_mode="${2:-}"
 benchmark_order="${3:-abba}"
 case "$benchmark_order" in abba|baab) ;; *) exit 2 ;; esac
 if [[ "$desktop_mode" != desktop-benchmark && "$benchmark_order" != abba ]]; then exit 2; fi
-case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-ipn-startup|desktop-ipn-repeat|desktop-benchmark) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-ipn-startup|desktop-ipn-repeat|desktop-benchmark|desktop-notifications) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -43,8 +43,10 @@ install -m 0644 tests/tailscale/approval.sh "$work/approval.sh"
 install -m 0644 tests/tailscale/ipn-watch.sh "$work/ipn-watch.sh"
 docker pull "$upstream"
 docker pull "$runtime"
-if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial || "$desktop_mode" == desktop-ipn || "$desktop_mode" == desktop-ipn-recovery || "$desktop_mode" == desktop-ipn-startup || "$desktop_mode" == desktop-ipn-repeat || "$desktop_mode" == desktop-benchmark ]]; then
-  cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
+if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial || "$desktop_mode" == desktop-ipn || "$desktop_mode" == desktop-ipn-recovery || "$desktop_mode" == desktop-ipn-startup || "$desktop_mode" == desktop-ipn-repeat || "$desktop_mode" == desktop-benchmark || "$desktop_mode" == desktop-notifications ]]; then
+  feature=desktop
+  if [[ "$desktop_mode" == desktop-notifications ]]; then feature=experimental-tray; fi
+  cargo +1.88.0 build --locked -p easy-tailscale-app --features "$feature"
   cargo +1.88.0 test --locked -p easy-tailscale-app --features desktop --test live_desktop --no-run --message-format=json > "$work/desktop-build.json"
   desktop_test="$(python3 - "$work/desktop-build.json" <<'PY'
 import json, sys
@@ -76,6 +78,7 @@ PY
   # The actual fixture below remains --network none.
   build_target=normal
   if [[ "$desktop_mode" == desktop-benchmark ]]; then build_target=benchmark; fi
+  if [[ "$desktop_mode" == desktop-notifications ]]; then build_target=notifications; fi
   docker build --target "$build_target" --network host --progress=plain -t easy-tailscale-desktop-ci -f tests/tailscale/desktop-runtime.Dockerfile tests
   runtime=easy-tailscale-desktop-ci
   evidence="$RUNNER_TEMP/live-desktop-evidence"
@@ -93,6 +96,16 @@ PY
     --mount "type=bind,src=$work/fixture-pointer,dst=/usr/local/bin/fixture-pointer,readonly"
     --mount "type=bind,src=$evidence,dst=/evidence"
   )
+  if [[ "$desktop_mode" == desktop-notifications ]]; then
+    install -m 0644 tests/tray/watcher.py "$work/notification-watcher.py"
+    install -m 0644 tests/tray/notifications.py "$work/notifications.py"
+    install -m 0644 tests/tailscale/gui-notifications.sh "$work/gui-notifications.sh"
+    extra_mounts+=(
+      --mount "type=bind,src=$work/notification-watcher.py,dst=/usr/local/bin/notification-watcher.py,readonly"
+      --mount "type=bind,src=$work/notifications.py,dst=/usr/local/bin/notifications.py,readonly"
+      --mount "type=bind,src=$work/gui-notifications.sh,dst=/usr/local/bin/gui-notifications.sh,readonly"
+    )
+  fi
   if [[ "$desktop_mode" == desktop-benchmark ]]; then
     extra_mounts+=(
       --mount "type=bind,src=$work/desktop-benchmark.sh,dst=/usr/local/bin/desktop-benchmark.sh,readonly"
@@ -314,6 +327,12 @@ timeout "$fixture_timeout" docker run --rm --network none --cap-drop ALL \
             sleep 0.25
           done
           failure persistent-restart
+        fi
+        if [[ "$EASY_FIXTURE_MODE" == desktop-notifications ]]; then
+          /usr/bin/tailscale set --operator=nobody >/tmp/notification-operator.log 2>&1 || failure notification-operator
+          setpriv --reuid=nobody --regid=nogroup --clear-groups -- mkdir -p /tmp/desktop-home
+          setpriv --reuid=nobody --regid=nogroup --clear-groups -- env HOME=/tmp/desktop-home dbus-run-session -- bash /usr/local/bin/gui-notifications.sh || failure desktop-notifications
+          exit 0
         fi
         if [[ "$EASY_FIXTURE_MODE" == desktop-benchmark ]]; then
           /usr/bin/tailscale set --operator=nobody >/tmp/benchmark-operator.log 2>&1 || failure benchmark-operator

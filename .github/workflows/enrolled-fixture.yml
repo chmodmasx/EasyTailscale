@@ -65,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [desktop, desktop-initial, desktop-ipn, desktop-ipn-recovery, desktop-ipn-startup, desktop-ipn-repeat]
+        scenario: [desktop, desktop-initial, desktop-ipn, desktop-ipn-recovery, desktop-ipn-startup, desktop-ipn-repeat, desktop-notifications]
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_PROFILE_DEV_DEBUG: 0

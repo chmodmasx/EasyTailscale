@@ -11,11 +11,13 @@ easy-tailscale-design-system = { workspace = true, optional = true }
 
 easy-tailscale-system-integration = { path = "../system-integration", optional = true, features = ["session-dbus"] }
 
+easy-tailscale-notifications = { path = "../notifications", optional = true }
+
 [features]
 default = []
 desktop = ["dep:easy-tailscale-core", "dep:iced", "dep:easy-tailscale-design-system", "easy-tailscale-design-system/desktop"]
 gpu = ["desktop", "iced/wgpu"]
-experimental-tray = ["desktop", "dep:easy-tailscale-system-integration"]
+experimental-tray = ["desktop", "dep:easy-tailscale-system-integration", "dep:easy-tailscale-notifications"]
 
 [lints]
 workspace = true

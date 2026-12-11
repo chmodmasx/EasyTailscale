@@ -728,6 +728,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "easy-tailscale-core",
  "easy-tailscale-design-system",
+ "easy-tailscale-notifications",
  "easy-tailscale-system-integration",
  "iced",
 ]

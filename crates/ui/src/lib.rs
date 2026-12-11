@@ -43,3 +43,6 @@ pub mod observation_schedule;
 mod ipn_runtime;
 #[cfg(feature = "desktop")]
 pub use ipn_runtime::WatchProbe;
+
+#[cfg(feature = "experimental-tray")]
+mod tray_notifications;

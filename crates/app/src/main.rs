@@ -6,8 +6,11 @@ fn main() -> std::process::ExitCode {
 
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     #[cfg(feature = "experimental-tray")]
-    if args.len() == 1 && args[0] == "--experimental-tray" {
+    if args.len() == 1
+        && (args[0] == "--experimental-tray" || args[0] == "--experimental-tray-notifications")
+    {
         return match easy_tailscale_ui::run_experimental_tray(
+            args[0] == "--experimental-tray-notifications",
             easy_tailscale_app::desktop_read::read_daemon,
             easy_tailscale_app::desktop_read::read_pending_authorization,
             easy_tailscale_app::desktop_read::observe_enrollment,
