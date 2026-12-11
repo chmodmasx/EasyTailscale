@@ -3,6 +3,8 @@
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 binary="$(realpath "$1")"
+pointer_binary="$(realpath "$3")"
+test -x "$pointer_binary"
 mkdir -p "$2"
 out="$(realpath "$2")"
 source "$(dirname "$0")/../wayland/session.sh"
@@ -16,6 +18,7 @@ cleanup() {
 }
 trap cleanup EXIT
 start_wayland "$out/sway.log"
+start_pointer "$pointer_binary"
 title='EasyTailscale — Tray experiment'
 visible() {
   swaymsg -t get_tree -r | jq -e --arg title "$title" 'any(.. | objects; .name? == $title and .shell? == "xdg_shell")' >/dev/null
@@ -134,3 +137,74 @@ close_window
 wait_exit
 cmp "$config" "$out/preferences-before.conf"
 echo 'Saved desktop preferences: tray behavior restored without rewriting file PASS'
+
+# Actual pointer-driven save, not a test-only product hook. A fresh settings
+# session without a watcher can still edit its preferences.
+rm "$config"
+click_at() {
+  swaymsg -q seat seat0 cursor set "$1" "$2"
+  sleep .15
+  swaymsg -q seat seat0 cursor press button1
+  sleep .15
+  swaymsg -q seat seat0 cursor release button1
+  swaymsg -q seat seat0 cursor set 790 10
+}
+"$binary" --desktop-settings >"$out/settings-save.log" 2>&1 &
+client=$!
+wait_native_surface "$client" "$title"
+sleep 2
+capture_wayland "$out/settings-initial.png"
+# Managed toolbar: 8px padding, fixed 156px toggles, 12px gap,
+# then a 144px Save button, vertically centered in a 48px row.
+click_at 85 24
+click_at 252 24
+sleep .3
+test ! -e "$config"
+capture_wayland "$out/settings-dirty.png"
+click_at 415 24
+for _ in $(seq 1 100); do
+  kill -0 "$client"
+  if [[ -f "$config" ]]; then break; fi
+  sleep .1
+done
+printf 'version=1\ntheme=system\nclose_to_tray=true\nnotifications=true\n' >"$out/preferences-expected.conf"
+cmp "$config" "$out/preferences-expected.conf"
+test "$(stat -c '%a' "$config")" = 600
+sleep 1
+capture_wayland "$out/settings-saved.png"
+close_window
+wait_exit
+echo 'Native Wayland pointer: explicit Save writes selected preferences with mode 0600 PASS'
+
+# A second launch must use the saved close preference; verify restoring
+# a genuine surface by activating the registered item.
+rm -f "$out/item-name"
+/usr/bin/python3 "$(dirname "$0")/watcher.py" "$out/item-name" >"$out/reopen-watcher.log" 2>&1 &
+watcher=$!
+for _ in $(seq 1 100); do
+  if grep -qx READY "$out/reopen-watcher.log"; then break; fi
+  kill -0 "$watcher"
+  sleep .1
+done
+grep -qx READY "$out/reopen-watcher.log"
+"$binary" --desktop-settings >"$out/settings-reopen.log" 2>&1 &
+client=$!
+wait_native_surface "$client" "$title"
+for _ in $(seq 1 100); do
+  if [[ -s "$out/item-name" ]]; then break; fi
+  kill -0 "$client"
+  sleep .1
+done
+name="$(cat "$out/item-name")"
+[[ "$name" =~ ^:[0-9]+\.[0-9]+$ ]]
+sleep 2
+close_window
+wait_hidden
+busctl --user call "$name" /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0
+wait_native_surface "$client" "$title"
+capture_wayland "$out/settings-reopened.png"
+# Explicit Quit while a watcher remains available must exit.
+click_at 525 24
+wait_exit
+cmp "$config" "$out/preferences-expected.conf"
+echo 'Saved GUI preferences: restart, tray restore and explicit Quit PASS'

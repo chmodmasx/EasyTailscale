@@ -179,3 +179,23 @@ The hosted fixture verifies default close, absence of implicit creation,
 loaded close-to-tray behavior and no file rewrite. Real user interaction
 with Save and full Plasma/GNOME sessions remain separate gates. Pending CI.
 Reference: https://specifications.freedesktop.org/basedir/latest/ .
+
+### Actual Save interaction gate (2026-12-11)
+
+Candidate 3e1a416: 26/29 jobs passed; three failed exclusively on the same
+four rustfmt hunks. Experimental tray job 149991853694 passed 42 UI tests,
+all five tray scenarios, fresh preference defaults and loaded close behavior.
+All 18 enrolled jobs passed. The exact four formatter hunks are applied.
+
+The managed preferences controls now use a compact, consistently aligned
+toolbar with save feedback on its own row. Existing ordinary/experimental
+tray paths are unchanged. The private Sway test reuses the existing
+virtual pointer and performs actual toggles and Save on a fresh XDG base,
+asserts no implicit write, exact contents and 0600 permissions, restarts,
+closes to tray, activates a new native surface, and explicitly Quits
+while the watcher is still present. Retains actual before/after screenshots.
+This checks close-to-tray and notification selection; theme storage remains
+covered by storage tests (not theme mouse interaction in this gate).
+No production test hooks, new dependencies, daemon writes or package
+publication. Pending hosted CI. Full-session Plasma/GNOME and package
+acceptance remain distinct.

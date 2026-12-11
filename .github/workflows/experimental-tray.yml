@@ -8,6 +8,8 @@ on:
       - 'crates/ui/**'
       - 'crates/app/**'
       - 'crates/system-integration/**'
+      - 'crates/configuration/**'
+      - 'tests/wayland/**'
       - 'Cargo.lock'
   workflow_dispatch:
 permissions:
@@ -36,7 +38,8 @@ jobs:
       - name: Real native Wayland window lifecycle on private D-Bus
         run: |
           bash -n tests/tray/lifecycle.sh
-          timeout --kill-after=5s 120s dbus-run-session -- bash tests/tray/lifecycle.sh target/debug/easy-tailscale-app "$RUNNER_TEMP/tray-evidence"
+          bash tests/wayland/build-pointer.sh "$RUNNER_TEMP/tray-pointer"
+          timeout --kill-after=5s 120s dbus-run-session -- bash tests/tray/lifecycle.sh target/debug/easy-tailscale-app "$RUNNER_TEMP/tray-evidence" "$RUNNER_TEMP/tray-pointer"
       - name: Retain fixture logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -91,7 +91,9 @@ impl State {
     }
 
     fn saving(&self) -> bool {
-        self.settings.as_ref().is_some_and(|settings| settings.saving)
+        self.settings
+            .as_ref()
+            .is_some_and(|settings| settings.saving)
     }
 
     fn can_hide(&self) -> bool {
@@ -122,7 +124,9 @@ fn boot(
     if let Some(settings) = &state.settings {
         state.close_to_tray = settings.saved.close_to_tray;
         state.demo.choice = theme_choice(settings.saved.theme);
-        state.notifications.set_enabled(settings.saved.notifications);
+        state
+            .notifications
+            .set_enabled(settings.saved.notifications);
     } else {
         state.notifications.set_enabled(notifications_enabled);
     }
@@ -263,35 +267,47 @@ fn view(state: &State, _: window::Id) -> Element<'_, Message> {
     } else {
         "Tray unavailable — closing exits"
     };
-    let settings_panel: Element<'_, Message> = if let Some(settings) = &state.settings {
-        row![
-            toggler(state.close_to_tray)
-                .label("Close to tray")
-                .on_toggle(Message::CloseToTray),
-            button("Save preferences").on_press_maybe(
-                settings
-                    .can_save(state.preferences())
-                    .then_some(Message::SaveSettings)
-            ),
-            text(settings.status).size(12),
+    if let Some(settings) = &state.settings {
+        return column![
+            row![
+                toggler(state.close_to_tray)
+                    .label("Close to tray")
+                    .width(156)
+                    .on_toggle(Message::CloseToTray),
+                toggler(state.notifications.enabled())
+                    .label("Notifications")
+                    .width(156)
+                    .on_toggle(Message::Notifications),
+                button("Save preferences").width(144).on_press_maybe(
+                    settings
+                        .can_save(state.preferences())
+                        .then_some(Message::SaveSettings)
+                ),
+                button("Quit")
+                    .width(64)
+                    .on_press_maybe((!state.saving()).then_some(Message::Quit)),
+            ]
+            .spacing(12)
+            .padding(8)
+            .height(48)
+            .align_y(iced::Alignment::Center),
+            row![text(label).size(13), text(settings.status).size(13)]
+                .spacing(16)
+                .padding([0, 8]),
+            super::view(&state.demo).map(Message::Ui),
         ]
-        .spacing(12)
-        .padding(8)
-        .into()
-    } else {
-        iced::widget::space::vertical().height(0).into()
-    };
+        .into();
+    }
     column![
         row![
             text(label),
             toggler(state.notifications.enabled())
                 .label("Notifications")
                 .on_toggle(Message::Notifications),
-            button("Quit").on_press_maybe((!state.saving()).then_some(Message::Quit))
+            button("Quit").on_press(Message::Quit)
         ]
         .spacing(12)
         .padding(8),
-        settings_panel,
         super::view(&state.demo).map(Message::Ui),
     ]
     .into()
@@ -312,7 +328,14 @@ pub fn run(
     enrollment: EnrollmentProbe,
     action: ActionProbe,
 ) -> iced::Result {
-    run_mode(notifications_enabled, None, probe, pending, enrollment, action)
+    run_mode(
+        notifications_enabled,
+        None,
+        probe,
+        pending,
+        enrollment,
+        action,
+    )
 }
 
 pub fn run_settings(
@@ -321,7 +344,14 @@ pub fn run_settings(
     enrollment: EnrollmentProbe,
     action: ActionProbe,
 ) -> iced::Result {
-    run_mode(false, Some(Settings::load()), probe, pending, enrollment, action)
+    run_mode(
+        false,
+        Some(Settings::load()),
+        probe,
+        pending,
+        enrollment,
+        action,
+    )
 }
 
 fn run_mode(
