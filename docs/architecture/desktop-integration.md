@@ -199,3 +199,26 @@ covered by storage tests (not theme mouse interaction in this gate).
 No production test hooks, new dependencies, daemon writes or package
 publication. Pending hosted CI. Full-session Plasma/GNOME and package
 acceptance remain distinct.
+
+### Verified Save candidate and managed package follow-up (2026-12-11)
+
+Commit a938816 passed all 28 jobs: core 48797202872, adapter 48797202926
+(four), GUI 48797202931 (two), compositor 48797202944 (two), tray
+48797202893 and enrolled 48797202889 (18). The optional session-bus
+workflow was not triggered by that commit. Tray job 150025399694 passed
+the actual pointer Save, restart and Quit test. Artifact 16528458995 was
+downloaded and visually inspected: the initial, dirty and saved captures
+show actual content, with a clipped Save preferences label. The reopened
+capture is an empty compositor background despite the surface lifecycle
+test passing. This is a capture timing deficiency, not proof of a product
+rendering failure.
+
+Widen the Save button, keep the explicit-save semantics and use a bounded
+rendered-content check in the fixed-size fixture. Select Dark through the
+actual sidebar and assert the persisted theme and a dark sidebar sample
+both before and after restart; this is a narrow visual regression, not
+a full layout or DPI audit. The managed DEB candidate reuses this fixture
+with the installed binary and explicit launcher flag. Default preferences,
+normal CLI startup, IPN opt-in and daemon permissions are unchanged.
+Pending CI for the follow-up. Persisted notification delivery after
+restart and complete real desktop acceptance remain separate gates.

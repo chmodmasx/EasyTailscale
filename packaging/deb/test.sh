@@ -2,7 +2,9 @@
 # Run only inside a disposable hosted CI system. Never change tailscaled.
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
-[[ $# == 2 ]]
+[[ $# == 3 ]]
+pointer_binary="$(realpath "$3")"
+test -x "$pointer_binary"
 package="$(realpath "$1")"
 mkdir -p "$2"
 out="$(realpath "$2")"
@@ -24,6 +26,7 @@ diff -u <(printf '%s\n' usr/bin/easy-tailscale-app usr/share/applications/easy-t
   <(cd "$tmp/files"; find usr -type f | LC_ALL=C sort)
 test -z "$(find "$tmp/files" -type l -o -perm /6000)"
 desktop-file-validate "$tmp/files/usr/share/applications/easy-tailscale.desktop"
+grep -Fxq 'Exec=/usr/bin/easy-tailscale-app --desktop-settings' "$tmp/files/usr/share/applications/easy-tailscale.desktop"
 snapshot() {
   dpkg-query -W -f='${db:Status-Abbrev} ${Version}\n' tailscale 2>/dev/null || true
   systemctl show tailscaled.service --property=LoadState,ActiveState,UnitFileState 2>/dev/null || true
@@ -39,11 +42,14 @@ test "$(dpkg-query -W -f='${db:Status-Status}' easy-tailscale)" = installed
 test -x /usr/bin/easy-tailscale-app
 test "$(stat -c '%u:%g:%a' /usr/bin/easy-tailscale-app)" = 0:0:755
 test "$(id -u)" -ne 0
+cmp /usr/bin/easy-tailscale-app "$tmp/files/usr/bin/easy-tailscale-app"
+cmp /usr/share/applications/easy-tailscale.desktop "$tmp/files/usr/share/applications/easy-tailscale.desktop"
 bash tests/iced-smoke/capture-wayland.sh /usr/bin/easy-tailscale-app "$out/wayland"
+timeout --kill-after=5s 120s dbus-run-session -- bash tests/tray/lifecycle.sh /usr/bin/easy-tailscale-app "$out/managed" "$pointer_binary"
 sudo dpkg -r easy-tailscale
 installed=0
 test ! -e /usr/bin/easy-tailscale-app
 test ! -e /usr/share/applications/easy-tailscale.desktop
 snapshot > "$out/daemon-after.txt"
 diff -u "$out/daemon-before.txt" "$out/daemon-after.txt"
-echo 'Internal DEB installation, native Wayland preview and removal: PASS' | tee "$out/result.txt"
+echo 'Internal DEB installation, native Wayland preview, managed lifecycle and removal: PASS' | tee "$out/result.txt"

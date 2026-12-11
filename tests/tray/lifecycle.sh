@@ -138,6 +138,26 @@ wait_exit
 cmp "$config" "$out/preferences-before.conf"
 echo 'Saved desktop preferences: tray behavior restored without rewriting file PASS'
 
+# Wait for rendered content, not just an xdg_shell node. The cursor is
+# outside this crop; the empty compositor background is uniform.
+capture_rendered() {
+  local image="$1" colors
+  for _ in $(seq 1 50); do
+    kill -0 "$client" || return 1
+    capture_wayland "$image"
+    colors="$(convert "$image" -crop 760x460+20+80 +repage -format '%k' info:)"
+    if ((colors > 16)); then return 0; fi
+    sleep .1
+  done
+  echo 'Mapped surface did not render visible content' >&2
+  return 1
+}
+assert_dark_sidebar() {
+  local mean
+  mean="$(convert "$1" -crop 1x1+5+550 +repage -colorspace Gray -format '%[fx:mean]' info:)"
+  awk -v mean="$mean" 'BEGIN { exit !(mean < 0.25) }'
+}
+
 # Actual pointer-driven save, not a test-only product hook. A fresh settings
 # session without a watcher can still edit its preferences.
 rm "$config"
@@ -153,25 +173,29 @@ click_at() {
 client=$!
 wait_native_surface "$client" "$title"
 sleep 2
-capture_wayland "$out/settings-initial.png"
+capture_rendered "$out/settings-initial.png"
 # Managed toolbar: 8px padding, fixed 156px toggles, 12px gap,
-# then a 144px Save button, vertically centered in a 48px row.
+# then a 184px Save button, vertically centered in a 48px row.
 click_at 85 24
 click_at 252 24
+# Appearance > Dark, at the bottom of the 800x560 fixture sidebar.
+click_at 90 503
 sleep .3
 test ! -e "$config"
-capture_wayland "$out/settings-dirty.png"
-click_at 415 24
+capture_rendered "$out/settings-dirty.png"
+assert_dark_sidebar "$out/settings-dirty.png"
+click_at 435 24
 for _ in $(seq 1 100); do
   kill -0 "$client"
   if [[ -f "$config" ]]; then break; fi
   sleep .1
 done
-printf 'version=1\ntheme=system\nclose_to_tray=true\nnotifications=true\n' >"$out/preferences-expected.conf"
+printf 'version=1\ntheme=dark\nclose_to_tray=true\nnotifications=true\n' >"$out/preferences-expected.conf"
 cmp "$config" "$out/preferences-expected.conf"
 test "$(stat -c '%a' "$config")" = 600
 sleep 1
-capture_wayland "$out/settings-saved.png"
+capture_rendered "$out/settings-saved.png"
+assert_dark_sidebar "$out/settings-saved.png"
 close_window
 wait_exit
 echo 'Native Wayland pointer: explicit Save writes selected preferences with mode 0600 PASS'
@@ -202,9 +226,10 @@ close_window
 wait_hidden
 busctl --user call "$name" /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0
 wait_native_surface "$client" "$title"
-capture_wayland "$out/settings-reopened.png"
+capture_rendered "$out/settings-reopened.png"
+assert_dark_sidebar "$out/settings-reopened.png"
 # Explicit Quit while a watcher remains available must exit.
-click_at 525 24
+click_at 572 24
 wait_exit
 cmp "$config" "$out/preferences-expected.conf"
-echo 'Saved GUI preferences: restart, tray restore and explicit Quit PASS'
+echo 'Saved GUI preferences: dark theme, restart, rendered tray restore and explicit Quit PASS'

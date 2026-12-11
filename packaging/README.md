@@ -48,3 +48,20 @@ retains evidence. The ELF executable was 32,587,304 bytes; libc6 >= 2.39
 is required by this build. This is not a release, not a full desktop or
 existing-enrolled-state test, and does not imply compatibility with older
 Ubuntu/Debian distributions. All five additional core/adapter jobs passed.
+
+### Managed desktop package candidate (2026-12-11)
+
+The next internal package builds the already locked experimental-tray
+feature (including desktop), checks its active graph for X11 dependencies,
+and stages the exact binary before packaging. The desktop entry explicitly
+uses --desktop-settings; bare invocation, preview and IPN behavior are
+unchanged. The package still contains only the UI, launcher and README,
+suggests rather than installs Tailscale, and has no maintainer scripts.
+Session D-Bus is optional at runtime: the transport talks directly to the
+existing session bus, not a package-spawned service. The hosted test installs
+the package, verifies the exact launcher and installed executable, runs
+the original preview/QR regression and the existing private-bus managed
+window lifecycle from the installed binary, then removes the package and
+compares daemon observations. No binary artifact is published.
+Pending CI. This does not yet prove enrolled-state preservation in a full
+system or visual notification delivery on Plasma/GNOME.

@@ -278,7 +278,7 @@ fn view(state: &State, _: window::Id) -> Element<'_, Message> {
                     .label("Notifications")
                     .width(156)
                     .on_toggle(Message::Notifications),
-                button("Save preferences").width(144).on_press_maybe(
+                button("Save preferences").width(184).on_press_maybe(
                     settings
                         .can_save(state.preferences())
                         .then_some(Message::SaveSettings)

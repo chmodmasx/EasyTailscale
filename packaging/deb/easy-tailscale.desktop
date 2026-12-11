@@ -2,7 +2,7 @@
 Type=Application
 Name=EasyTailscale
 Comment=Unofficial desktop client for Tailscale
-Exec=/usr/bin/easy-tailscale-app
+Exec=/usr/bin/easy-tailscale-app --desktop-settings
 Terminal=false
 Categories=Network;
 StartupNotify=true

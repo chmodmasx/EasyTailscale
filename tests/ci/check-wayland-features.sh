@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 feature="$1"
-case "$feature" in desktop|gpu) ;; *) exit 2 ;; esac
+case "$feature" in desktop|gpu|experimental-tray) ;; *) exit 2 ;; esac
 cargo +1.88.0 tree --locked -p easy-tailscale-app --features "$feature" \
   --target x86_64-unknown-linux-gnu -e features >"$2"
 grep -F 'winit feature "wayland"' "$2" >/dev/null
