@@ -47,7 +47,12 @@ if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial || "$desk
   feature=desktop
   if [[ "$desktop_mode" == desktop-notifications ]]; then feature=experimental-tray; fi
   cargo +1.88.0 build --locked -p easy-tailscale-app --features "$feature"
-  cargo +1.88.0 test --locked -p easy-tailscale-app --features desktop --test live_desktop --no-run --message-format=json > "$work/desktop-build.json"
+  # Integration tests also build the binary target. Stage the exact
+  # requested executable before any subsequent Cargo invocation.
+  install -m 0755 target/debug/easy-tailscale-app "$work/easy-tailscale-app"
+  echo "Staged GUI feature: $feature"
+  sha256sum "$work/easy-tailscale-app"
+  cargo +1.88.0 test --locked -p easy-tailscale-app --features "$feature" --test live_desktop --no-run --message-format=json > "$work/desktop-build.json"
   desktop_test="$(python3 - "$work/desktop-build.json" <<'PY'
 import json, sys
 for line in open(sys.argv[1]):
@@ -61,7 +66,6 @@ PY
 )"
   # Cargo builds under umask 077; do not bind-mount private build outputs.
   # Stage disposable, readable/executable copies only, no host mode changes.
-  install -m 0755 target/debug/easy-tailscale-app "$work/easy-tailscale-app"
   install -m 0755 "$desktop_test" "$work/desktop-tests"
   install -m 0755 tests/tailscale/capture-normal.sh "$work/capture-normal.sh"
   install -m 0644 tests/tailscale/gui-actions.sh "$work/gui-actions.sh"

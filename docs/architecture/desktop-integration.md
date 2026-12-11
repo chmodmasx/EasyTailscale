@@ -128,3 +128,24 @@ that explicit opt-in delivers the exact fixed Stopped notice while the
 window is absent, that repeated reads do not duplicate it, and that UI
 exit preserves the actual Running state. Synthetic notification receipt is
 not evidence of visual rendering on a physical KDE/GNOME session. Pending CI.
+
+### Notification integration fixture correction (2026-12-11)
+
+Candidate 8e3f8a8 completed 27/28 jobs. All 42 experimental UI unit tests,
+all five tray lifecycle markers, core/format/lint, default GUI and compositor
+checks passed. The new enrolled notification case failed immediately after
+private Wayland startup: the client PID disappeared before its surface
+mapped. The two daemons and notification mock were ready. No transition
+or delivery check was reached. Raw client diagnostics were not retained.
+
+The harness built experimental-tray, then ran cargo test --features desktop
+--test live_desktop before staging target/debug/easy-tailscale-app. Cargo
+builds binary targets for integration tests (see
+https://doc.rust-lang.org/cargo/commands/cargo-test.html), so this can
+replace the experimental executable with the default one, which rejects
+the experimental command line. This is a strong fixture hypothesis, not
+a confirmed runtime error. Stage the exact built executable immediately,
+record its SHA-256 and compile tests with the same selected feature. Add
+ldd checks and stage-specific fixed-category diagnostics. The product
+code, daemon isolation, assertion criteria and timeouts are unchanged.
+Pending corrected run.

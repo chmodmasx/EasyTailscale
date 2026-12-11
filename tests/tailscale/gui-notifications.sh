@@ -7,7 +7,19 @@ work="$(mktemp -d)"
 client=""
 watcher=""
 notifier=""
+stage=setup
 cleanup() {
+  local rc=$?
+  if ((rc)); then
+    printf 'Notification fixture failed: %s (exit %s)\n' "$stage" "$rc" >&2
+    for log in disabled enabled sway watcher; do
+      [[ -f "$work/$log.log" ]] || continue
+      # Fixed categories only; do not dump raw daemon or authorization data.
+      for marker in "Usage: easy-tailscale-app" "Unable to start" "panic" "event loop" "Wayland" "not found" "Permission denied"; do
+        printf '%s: %s = %s\n' "$log" "$marker" "$(grep -icF "$marker" "$work/$log.log" || true)" >&2
+      done
+    done
+  fi
   for pid in "$client" "$watcher" "$notifier"; do
     if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
   done
@@ -18,6 +30,9 @@ cleanup() {
   rm -rf "$work"
 }
 trap cleanup EXIT
+test -x /usr/local/bin/easy-tailscale-app
+ldd /usr/local/bin/easy-tailscale-app >"$work/ldd.log"
+if grep -F 'not found' "$work/ldd.log"; then exit 1; fi
 start_wayland "$work/sway.log"
 title='EasyTailscale — Tray experiment'
 wait_ready() {
@@ -75,14 +90,17 @@ reconnect() {
   /usr/local/bin/adapter-tests --ignored --exact service_reconnect --nocapture
   await_daemon Running
 }
+stage=notification-server
 /usr/bin/python3 /usr/local/bin/notifications.py >"$work/notice.log" 2>&1 &
 notifier=$!
 wait_ready "$notifier" "$work/notice.log"
 await_daemon Running
+stage=disabled-startup
 /usr/local/bin/easy-tailscale-app --experimental-tray >"$work/disabled.log" 2>&1 &
 client=$!
 wait_native_surface "$client" "$title"
 sleep 6
+stage=disabled-transitions
 disconnect
 sleep 7
 assert_no_notice
@@ -93,9 +111,11 @@ close_window
 wait_exit
 echo 'Notifications disabled: real daemon transitions are silent PASS'
 
+stage=watcher-startup
 /usr/bin/python3 /usr/local/bin/notification-watcher.py "$work/item-name" >"$work/watcher.log" 2>&1 &
 watcher=$!
 wait_ready "$watcher" "$work/watcher.log"
+stage=enabled-startup
 /usr/local/bin/easy-tailscale-app --experimental-tray-notifications >"$work/enabled.log" 2>&1 &
 client=$!
 wait_native_surface "$client" "$title"
@@ -108,6 +128,7 @@ name="$(cat "$work/item-name")"
 [[ "$name" =~ ^:[0-9]+\.[0-9]+$ ]]
 sleep 6
 assert_no_notice
+stage=hidden-notification
 close_window
 wait_hidden
 disconnect
@@ -122,10 +143,12 @@ sleep 7
 [[ "$(cat "$work/notice.log")" == $'READY\nNOTICE Stopped' ]]
 if visible; then exit 1; fi
 echo 'Notifications enabled: actual Stopped delivered while hidden, no duplicates PASS'
+stage=restore-and-exit
 reconnect
 busctl --user call "$name" /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0
 wait_native_surface "$client" "$title"
 capture_wayland /evidence/notification-restored.png
+chmod a+r /evidence/notification-restored.png
 kill "$watcher"
 wait "$watcher" || true
 watcher=""
