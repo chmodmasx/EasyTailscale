@@ -1,7 +1,7 @@
 name: Internal distribution readiness
 on:
   push:
-    branches: ['development/release-readiness', 'development/integration-candidate']
+    branches: ['development/release-readiness', 'development/integration-candidate', 'development/release-evidence']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,6 +14,8 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Test internal asset evidence collector
+        run: python3 -m unittest discover -s packaging -p 'test_release_evidence.py'
       - name: Inspect exact locked project and active dependencies
         run: |
           set -euo pipefail
@@ -23,6 +25,7 @@ jobs:
           cargo +1.88.0 tree --locked -p easy-tailscale-app --features experimental-tray --edges normal,build --prefix none --format '{p} {l}' >"$out/dependency-license-inventory.txt"
           bash tests/ci/check-wayland-features.sh experimental-tray "$out/wayland-features.txt"
           python3 packaging/release-readiness.py "$out/workspace.json" "$out/readiness.json"
+          python3 packaging/release-evidence.py "$out/asset-inventory.json"
           cat "$out/readiness.json"
           # The successful audit is not approval to distribute.
           python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["release_allowed"] is False' "$out/readiness.json"

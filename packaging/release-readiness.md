@@ -36,3 +36,5 @@ No public downloads, source license choice, release assets or version tags
 are created by this audit.
 
 An original geometric SVG candidate now has a freedesktop desktop entry and hicolor icon path, and the package gate validates its XML, installation and removal. This is an internal visual proposal only; naming/trademark/license approval remains pending.
+
+The independent release evidence collector additionally inventories Git-tracked asset and locale paths with byte counts and SHA-256, rejecting symlink assets and traversal. It does not assess licensing or ownership; every entry remains pending rights review. This supplements the locked dependency metadata inventory, not a full third-party notice or bundled-asset audit. Distribution remains blocked.
