@@ -3,7 +3,9 @@ use easy_tailscale_core::{
     Availability, BackendState, Capability, Health, Observation, Peer, PeerPresence, Profile,
     Snapshot,
 };
-use easy_tailscale_file_transfer::{Collision, ReceiveIntent, SendIntent, Targets};
+use easy_tailscale_file_transfer::{
+    Collision, Completion, JobId, Operation, Phase, ReceiveIntent, SendIntent, Slot, Targets,
+};
 use iced::widget::{button, column, container, row, text};
 use iced::{Element, Fill, Theme};
 use std::path::Path;
@@ -18,6 +20,8 @@ enum Message {
     SetCollision(Collision),
     ReviewReceive,
     ConfirmReceive,
+    CancelOperation,
+    WorkerFinished(JobId, Completion),
 }
 
 #[derive(Default)]
@@ -28,6 +32,7 @@ struct Preview {
     send: Option<SendIntent>,
     receive: Option<ReceiveIntent>,
     status: &'static str,
+    slot: Slot,
 }
 
 fn fixture() -> (Snapshot, Targets) {
@@ -66,7 +71,24 @@ impl Preview {
         self.status = "";
     }
 
+    fn busy(&self) -> bool {
+        matches!(self.slot.phase(), Phase::Running(_) | Phase::CancelRequested(_))
+    }
+
+    fn start(&mut self, operation: Operation) {
+        if let Some(work) = self.slot.begin(operation) {
+            let (_id, _operation) = work.into_parts();
+            // Fixture only: consume the work, but never dispatch it.
+            self.status = "Preview operation running — no I/O.";
+        }
+    }
+
     fn update(&mut self, message: Message) {
+        if self.busy()
+            && !matches!(message, Message::CancelOperation | Message::WorkerFinished(..))
+        {
+            return;
+        }
         let (snapshot, targets) = fixture();
         match message {
             Message::SelectFile => {
@@ -89,11 +111,10 @@ impl Preview {
             }
             Message::ConfirmSend => {
                 if let Some(intent) = self.send.take() {
-                    self.status = if intent.confirm(&snapshot, &targets).is_ok() {
-                        "Preview send confirmed — no file was sent."
-                    } else {
-                        "Preview send rejected."
-                    };
+                    match intent.confirm(&snapshot, &targets) {
+                        Ok(confirmed) => self.start(Operation::Send(confirmed)),
+                        Err(_) => self.status = "Preview send rejected.",
+                    }
                 }
             }
             Message::SetCollision(collision) => {
@@ -112,20 +133,35 @@ impl Preview {
             }
             Message::ConfirmReceive => {
                 if let Some(intent) = self.receive.take() {
-                    self.status = if intent.confirm(&snapshot, Capability::Available).is_ok() {
-                        "Preview receive confirmed — no file was received."
-                    } else {
-                        "Preview receive rejected."
-                    };
+                    match intent.confirm(&snapshot, Capability::Available) {
+                        Ok(confirmed) => self.start(Operation::Receive(confirmed)),
+                        Err(_) => self.status = "Preview receive rejected.",
+                    }
                 }
             }
             Message::Cancel => self.clear_review(),
             Message::ReviewSend => {}
+            Message::CancelOperation => {
+                if self.slot.request_cancel().is_some() {
+                    self.status = "Preview cancellation requested — awaiting completion.";
+                }
+            }
+            Message::WorkerFinished(id, result) => {
+                if self.slot.finish(id, result) {
+                    self.status = match result {
+                        Completion::Accepted => "Preview acknowledged — no file was sent or received.",
+                        Completion::NotDispatched => "Preview not dispatched — no I/O.",
+                        Completion::Partial => "Preview partial result — reconcile before retrying.",
+                        Completion::Unconfirmed => "Preview uncertain result — reconcile before retrying.",
+                    };
+                }
+            }
         }
     }
 
     fn view(&self) -> Element<'_, Message> {
-        let send_ready = self.file_selected && self.peer_selected;
+        let idle = !self.busy();
+        let send_ready = idle && self.file_selected && self.peer_selected;
         let send = column![
             text("Send a file").size(22),
             button(if self.file_selected {
@@ -133,13 +169,13 @@ impl Preview {
             } else {
                 "Select example file"
             })
-            .on_press(Message::SelectFile),
+            .on_press_maybe(idle.then_some(Message::SelectFile)),
             button(if self.peer_selected {
                 "Selected: Example laptop"
             } else {
                 "Select example recipient"
             })
-            .on_press(Message::SelectPeer),
+            .on_press_maybe(idle.then_some(Message::SelectPeer)),
             button("Review send").on_press_maybe(send_ready.then_some(Message::ReviewSend)),
         ]
         .spacing(12);
@@ -152,14 +188,38 @@ impl Preview {
                 "Selected: Rename incoming file"
             }),
             row![
-                button("Skip").on_press(Message::SetCollision(Collision::Skip)),
-                button("Rename").on_press(Message::SetCollision(Collision::Rename)),
+                button("Skip")
+                    .on_press_maybe(idle.then_some(Message::SetCollision(Collision::Skip))),
+                button("Rename")
+                    .on_press_maybe(idle.then_some(Message::SetCollision(Collision::Rename))),
             ]
             .spacing(8),
-            button("Review receive").on_press(Message::ReviewReceive),
+            button("Review receive").on_press_maybe(idle.then_some(Message::ReviewReceive)),
         ]
         .spacing(12);
-        let review = if self.send.is_some() {
+        let review = if let Phase::Running(id) | Phase::CancelRequested(id) = self.slot.phase() {
+            column![
+                text(self.status),
+                button("Request preview cancellation").on_press_maybe(
+                    matches!(self.slot.phase(), Phase::Running(_))
+                        .then_some(Message::CancelOperation)
+                ),
+                row![
+                    button("Simulate acknowledgement")
+                        .on_press(Message::WorkerFinished(id, Completion::Accepted)),
+                    button("Simulate uncertain outcome")
+                        .on_press(Message::WorkerFinished(id, Completion::Unconfirmed)),
+                ]
+                .spacing(8),
+                row![
+                    button("Simulate not dispatched")
+                        .on_press(Message::WorkerFinished(id, Completion::NotDispatched)),
+                    button("Simulate partial result")
+                        .on_press(Message::WorkerFinished(id, Completion::Partial)),
+                ]
+                .spacing(8),
+            ]
+        } else if self.send.is_some() {
             column![
                 text("Confirm example file and recipient"),
                 row![
@@ -221,7 +281,34 @@ mod tests {
         assert!(preview.send.is_some());
         preview.update(Message::ConfirmSend);
         assert!(preview.send.is_none());
-        assert!(preview.status.contains("no file was sent"));
+        let Phase::Running(id) = preview.slot.phase() else {
+            panic!("expected running preview");
+        };
+        preview.update(Message::WorkerFinished(id, Completion::Accepted));
+        assert!(preview.status.contains("no file was sent or received"));
+    }
+
+    #[test]
+    fn cancellation_waits_for_matching_completion_and_blocks_new_review() {
+        let mut preview = Preview::default();
+        preview.update(Message::ReviewReceive);
+        preview.update(Message::ConfirmReceive);
+        let Phase::Running(first) = preview.slot.phase() else {
+            panic!("expected running preview");
+        };
+        preview.update(Message::CancelOperation);
+        assert_eq!(preview.slot.phase(), Phase::CancelRequested(first));
+        preview.update(Message::ReviewReceive);
+        assert!(preview.receive.is_none());
+        preview.update(Message::WorkerFinished(first, Completion::Unconfirmed));
+        assert!(preview.status.contains("uncertain result"));
+        preview.update(Message::ReviewReceive);
+        preview.update(Message::ConfirmReceive);
+        let Phase::Running(second) = preview.slot.phase() else {
+            panic!("expected another running preview");
+        };
+        preview.update(Message::WorkerFinished(first, Completion::Accepted));
+        assert_eq!(preview.slot.phase(), Phase::Running(second));
     }
 
     #[test]
