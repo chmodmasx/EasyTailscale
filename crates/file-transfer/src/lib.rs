@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 mod lifecycle;
 mod receive;
-pub use lifecycle::{Completion, JobId, Operation, Phase, Slot, Work};
+pub use lifecycle::{Completion, JobId, Operation, Phase, Progress, Slot, Work};
 pub use receive::{Collision, ConfirmedReceive, ReceiveIntent};
 
 /// Returned by a future authoritative Taildrop target adapter, not the
