@@ -44,6 +44,9 @@ jobs:
           cargo +1.88.0 build --locked -p easy-tailscale-app --features experimental-tray
           install -Dm755 target/debug/easy-tailscale-app "$RUNNER_TEMP/deb-staging/easy-tailscale-app"
           bash tests/wayland/build-pointer.sh "$RUNNER_TEMP/deb-pointer"
+      - name: Build native notification transport test
+        if: matrix.os == 'ubuntu-26.04'
+        run: bash tests/wayland/build-notification-probe.sh "$RUNNER_TEMP/native-notification-probe"
       - name: Build and inspect internal DEB
         run: |
           set -euo pipefail
@@ -60,6 +63,7 @@ jobs:
       - name: Install, launch and remove UI package
         env:
           EASYTAILSCALE_TEST_PLASMA: ${{ matrix.os == 'ubuntu-26.04' && '1' || '0' }}
+          EASYTAILSCALE_NATIVE_NOTIFICATION_PROBE: ${{ runner.temp }}/native-notification-probe
         run: |
           set -euo pipefail
           packages=("$RUNNER_TEMP"/deb-candidate/*.deb)

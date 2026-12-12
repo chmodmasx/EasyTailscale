@@ -114,3 +114,15 @@ standard Plasma session/menu variables, explicitly require the genuine
 ActivityManager name owner before loading Plasma, and retain bounded
 failure diagnostics. No systemd user-manager environment changes or
 product changes. Pending CI.
+
+### Plasma native integration verified; native notification candidate
+
+Commit c3c3984 passed all seven workflows, including both DEB matrix jobs
+(run 48908715490). Job 150418240135 verified genuine Plasma 6.6.7 watcher,
+notification server availability, native app registration and frame, KWin
+close retaining process, activation restoring a new frame and package
+removal. The next job builds an isolated ignored Rust transport test and
+sends one synthetic typed notice to the actual server. Server acceptance
+is not a claim of visible notification rendering or a full login session.
+A separate GNOME Shell workflow checks no host discovery, native frame and
+real notification transport, without a tray extension. Pending CI.

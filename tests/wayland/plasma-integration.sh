@@ -76,6 +76,9 @@ done
 }
 busctl --user --timeout=3s call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications GetServerInformation >"$out/notification-server.txt"
 echo 'Actual Plasma SNI host and notification server available: PASS'
+probe="${EASYTAILSCALE_NATIVE_NOTIFICATION_PROBE:?missing native notification test}"
+test -x "$probe"
+EASYTAILSCALE_TEST_NATIVE_NOTIFICATION=1 "$probe" --ignored --exact native_server_accepts_notice --nocapture | tee "$out/native-notification.txt"
 mkdir -p "$XDG_CONFIG_HOME/easy-tailscale"
 config="$XDG_CONFIG_HOME/easy-tailscale/preferences.conf"
 printf 'version=1\ntheme=dark\nclose_to_tray=true\nnotifications=false\n' >"$config"

@@ -254,3 +254,15 @@ Next candidate uses actual Plasma 6 components on Ubuntu 26.04 hosted CI
 in addition to the existing Sway/mock regression. Its virtual compositor
 and real shell do not substitute for a full login session or visual
 notification and tray-panel verification. Pending CI.
+
+### Parallel development gates
+
+c3c3984 completed all seven workflows; 48908715490 includes genuine
+Plasma 6.6.7 SNI registration, KWin close and activation restoration on
+Ubuntu 26.04. Add real desktop notification transport acceptance using a
+synthetic typed notice, separate from the already verified real-daemon
+transition with a private notification oracle. Run a distinct GNOME Shell
+headless job without tray extensions, validating native frames and
+notification acceptance; no full login session or visible popup claim.
+The optional M5 domain is developed in its own branch; no M5 dependency
+on the unfinished M4 visual/session gates and no product release implied.
