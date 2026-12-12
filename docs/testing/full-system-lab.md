@@ -124,3 +124,18 @@ cause is justified. The next candidate uses synchronous console redirection
 instead of asynchronous tee, adds explicit removal start/error markers and
 bounds dpkg execution. The same package, guest isolation and assertions
 are preserved. Enrolled persistence remains pending.
+
+### Dedicated serial evidence and removal oracle correction
+
+Private run 48872663185: both boots completed; the timer-based check
+reached CHECK_BEGIN, SERVICE_REBOOT_PASS, UNREGISTERED_PROFILE_RESET_PASS,
+STOP_START_PASS and PRE_REMOVE_STOP_PASS. Artifact 16568891851 dedicated
+probe log then records REMOVE_BEGIN, dpkg Removing tailscale (1.106.4),
+Removal command completed, REMOVE_FAIL: CLI still present, and
+SECOND_BOOT_FAIL. This is evidence of successful dpkg execution but not
+of the complete removal postconditions. Bash command hashing is a
+reproduced likely explanation for the false positive: command -v retains
+a cached executable location even after the file is deleted. Private
+candidate 41d734d clears the command hash and checks package status,
+fresh CLI/daemon resolution and physical package executable paths.
+No changes to official package scripts or timeouts. Pending private CI.

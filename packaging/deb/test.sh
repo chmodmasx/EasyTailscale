@@ -46,6 +46,10 @@ cmp /usr/bin/easy-tailscale-app "$tmp/files/usr/bin/easy-tailscale-app"
 cmp /usr/share/applications/easy-tailscale.desktop "$tmp/files/usr/share/applications/easy-tailscale.desktop"
 bash tests/iced-smoke/capture-wayland.sh /usr/bin/easy-tailscale-app "$out/wayland"
 timeout --kill-after=5s 120s dbus-run-session -- bash tests/tray/lifecycle.sh /usr/bin/easy-tailscale-app "$out/managed" "$pointer_binary"
+echo 'Installed DEB preview and private-bus managed lifecycle: PASS'
+if [[ "${EASYTAILSCALE_TEST_PLASMA:-0}" == 1 ]]; then
+  timeout --kill-after=5s 180s dbus-run-session -- bash tests/wayland/plasma-integration.sh /usr/bin/easy-tailscale-app "$out/plasma"
+fi
 sudo dpkg -r easy-tailscale
 installed=0
 test ! -e /usr/bin/easy-tailscale-app

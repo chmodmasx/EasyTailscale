@@ -239,3 +239,18 @@ notice and exactly one Stopped notice from a real daemon transition while
 hidden. Restore, explicitly Quit, compare preferences, and confirm the
 daemon is Running. This adds no product hooks or production changes.
 Pending CI; private bus receipt is not proof of visual desktop delivery.
+
+### Verified managed notifications and package acceptance
+
+Commit 17003fc: all 29 jobs passed after retrying five infrastructure
+failures caused by Docker Hub 500/authentication timeouts. Installed DEB
+and tray evidence passed. Commit a78c9f5: 23/23 jobs passed; job 150291718017
+verified opt-in by native GUI, actual Stopped delivered exactly once while
+hidden after restart, and unchanged preferences and Running daemon after
+explicit Quit. This closes the persisted notification functional gate in
+the isolated fixture. Real visual notification delivery remains separate.
+
+Next candidate uses actual Plasma 6 components on Ubuntu 26.04 hosted CI
+in addition to the existing Sway/mock regression. Its virtual compositor
+and real shell do not substitute for a full login session or visual
+notification and tray-panel verification. Pending CI.

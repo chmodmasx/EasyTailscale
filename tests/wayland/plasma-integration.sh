@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Real KDE components on a disposable hosted runner, not a full login session.
+# No real tailnet, no mock watcher, no inherited display or user preferences.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+[[ "$(id -u)" != 0 && $# == 2 ]]
+binary="$(realpath "$1")"
+test -x "$binary"
+mkdir -p "$2"
+out="$(realpath "$2")"
+verifier="$(dirname "$(realpath "$0")")/verify-frame.py"
+test ! -S /run/tailscale/tailscaled.sock
+if systemctl is-active --quiet tailscaled.service; then
+  echo 'INFRA_INVALID: unexpected daemon on desktop runner' >&2
+  exit 1
+fi
+runtime="$(mktemp -d)"
+chmod 700 "$runtime"
+export XDG_RUNTIME_DIR="$runtime"
+export HOME="$runtime/home" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state"
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME"
+unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET SWAYSOCK
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1
+export WAYLAND_DISPLAY=easy-plasma
+client=""
+compositor=""
+shell=""
+kded=""
+cleanup() {
+  for pid in "$client" "$shell" "$kded" "$compositor"; do
+    if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  done
+  rm -rf "$runtime"
+}
+trap cleanup EXIT
+kwin_wayland --version >"$out/kwin-version.txt"
+plasmashell --version >"$out/plasma-version.txt"
+grep -Eq '6\.[0-9]+' "$out/plasma-version.txt"
+kwin_wayland --virtual --width 1280 --height 800 --socket "$WAYLAND_DISPLAY" --no-lockscreen >"$out/kwin.log" 2>&1 &
+compositor=$!
+ready=false
+for _ in $(seq 1 150); do
+  kill -0 "$compositor"
+  if [[ -S "$runtime/$WAYLAND_DISPLAY" ]] && timeout 2s wayland-info >"$out/globals.txt" 2>/dev/null && grep -q "'xdg_wm_base'" "$out/globals.txt"; then ready=true; break; fi
+  sleep .1
+done
+[[ "$ready" == true ]] || { echo 'INFRA_INVALID: KWin display not ready' >&2; exit 1; }
+kded6 >"$out/kded.log" 2>&1 &
+kded=$!
+plasmashell --no-respawn >"$out/plasmashell.log" 2>&1 &
+shell=$!
+watcher=org.kde.StatusNotifierWatcher
+watcher_path=/StatusNotifierWatcher
+host_ready=false
+for _ in $(seq 1 100); do
+  kill -0 "$compositor" "$shell"
+  if busctl --user --timeout=2s get-property "$watcher" "$watcher_path" "$watcher" IsStatusNotifierHostRegistered 2>/dev/null | grep -Fxq 'b true'; then host_ready=true; break; fi
+  sleep .5
+done
+[[ "$host_ready" == true ]] || { echo 'INFRA_INVALID: Plasma SNI host not ready' >&2; exit 1; }
+busctl --user --timeout=3s call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications GetServerInformation >"$out/notification-server.txt"
+echo 'Actual Plasma SNI host and notification server available: PASS'
+mkdir -p "$XDG_CONFIG_HOME/easy-tailscale"
+config="$XDG_CONFIG_HOME/easy-tailscale/preferences.conf"
+printf 'version=1\ntheme=dark\nclose_to_tray=true\nnotifications=false\n' >"$config"
+cp "$config" "$out/preferences-before.conf"
+title='EasyTailscale — Desktop settings'
+trace="$out/managed-wayland.log"
+WAYLAND_DEBUG=client "$binary" --desktop-settings >"$trace" 2>&1 &
+client=$!
+wait_frame() {
+  local log="$1"
+  for _ in $(seq 1 100); do
+    kill -0 "$client" "$compositor" "$shell" || return 1
+    if python3 "$verifier" "$log" "$title"; then return 0; fi
+    sleep .2
+  done
+  return 1
+}
+wait_frame "$trace"
+# Read only the exact item exported by this process on the real KDE watcher.
+find_item() {
+  /usr/bin/python3 - "$client" <<'PY'
+import dbus, sys
+bus = dbus.SessionBus()
+daemon = dbus.Interface(bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"), "org.freedesktop.DBus")
+watcher = dbus.Interface(bus.get_object("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher"), "org.freedesktop.DBus.Properties")
+for entry in watcher.Get("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems", timeout=2):
+    service, _, suffix = str(entry).partition("/")
+    path = "/" + suffix if suffix else "/StatusNotifierItem"
+    try:
+        if int(daemon.GetConnectionUnixProcessID(service, timeout=2)) != int(sys.argv[1]):
+            continue
+        props = dbus.Interface(bus.get_object(service, path), "org.freedesktop.DBus.Properties")
+        if props.Get("org.kde.StatusNotifierItem", "Id", timeout=2) == "easy-tailscale":
+            print(service, path)
+            sys.exit(0)
+    except dbus.DBusException:
+        continue
+sys.exit(1)
+PY
+}
+item=""
+for _ in $(seq 1 30); do
+  kill -0 "$client"
+  if item="$(find_item)"; then break; fi
+  sleep .2
+done
+read -r service item_path <<< "$item"
+[[ "$service" =~ ^:[0-9]+\.[0-9]+$ && "$item_path" == /StatusNotifierItem ]]
+busctl --user --timeout=2s get-property "$service" "$item_path" org.kde.StatusNotifierItem IconName | grep -Fx 's "network-vpn"'
+echo 'Installed application rendered natively and registered with actual Plasma tray: PASS'
+# Ask only this isolated KWin to close this exact fixture window.
+# No desktop input injection, no script installation or user configuration.
+cat >"$runtime/close.js" <<'JS'
+for (const window of workspace.windowList()) {
+    if (window.caption === "EasyTailscale — Desktop settings") {
+        window.closeWindow();
+    }
+}
+JS
+script_result="$(busctl --user --timeout=3s call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss "$runtime/close.js" easytailscale-fixture-close)"
+[[ "$script_result" =~ ^i\ ([0-9]+)$ ]]
+script_id="${BASH_REMATCH[1]}"
+sleep 2
+# Capture only post-close protocol events. The close request is a real
+# compositor xdg_toplevel.close and the old surface must be destroyed.
+offset="$(wc -l < "$trace")"
+busctl --user --timeout=3s call org.kde.KWin "/Scripting/Script$script_id" org.kde.kwin.Script run
+for _ in $(seq 1 100); do
+  kill -0 "$client"
+  tail -n "+$((offset+1))" "$trace" >"$out/closed-wayland.log"
+  if grep -Eq 'xdg_toplevel[@#][0-9]+\.close\(' "$out/closed-wayland.log" && grep -Eq 'xdg_toplevel[@#][0-9]+\.destroy\(' "$out/closed-wayland.log"; then break; fi
+  sleep .2
+done
+grep -Eq 'xdg_toplevel[@#][0-9]+\.close\(' "$out/closed-wayland.log"
+grep -Eq 'xdg_toplevel[@#][0-9]+\.destroy\(' "$out/closed-wayland.log"
+kill -0 "$client"
+[[ "$(find_item)" == "$item" ]]
+echo 'Real KWin close destroys surface and retains registered tray process: PASS'
+offset="$(wc -l < "$trace")"
+busctl --user --timeout=3s call "$service" "$item_path" org.kde.StatusNotifierItem Activate ii 0 0
+for _ in $(seq 1 100); do
+  kill -0 "$client" "$compositor" "$shell"
+  tail -n "+$((offset+1))" "$trace" >"$out/restored-wayland.log"
+  if python3 "$verifier" "$out/restored-wayland.log" "$title"; then break; fi
+  sleep .2
+done
+python3 "$verifier" "$out/restored-wayland.log" "$title"
+cmp "$config" "$out/preferences-before.conf"
+echo 'Actual Plasma host registration and SNI activation restore new native frame: PASS'

@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 trace = Path(sys.argv[1]).read_text(errors="replace")
+title = sys.argv[2] if len(sys.argv) > 2 else "EasyTailscale — Preview"
 object_id = r"[@#](\d+)"
 surface_for_xdg = {}
 surface_for_top = {}
@@ -25,7 +26,7 @@ for line in trace.splitlines():
     match = re.search(r"xdg_surface" + object_id + r"\.get_toplevel\(new id xdg_toplevel" + object_id, line)
     if match and match[1] in surface_for_xdg:
         surface_for_top[match[2]] = surface_for_xdg[match[1]]
-    match = re.search(r'xdg_toplevel' + object_id + r'\.set_title\("EasyTailscale — Preview"\)', line)
+    match = re.search(r'xdg_toplevel' + object_id + r'\.set_title\("' + re.escape(title) + r'"\)', line)
     if match:
         title_tops.add(match[1])
     match = re.search(r"xdg_surface" + object_id + r"\.ack_configure\(", line)

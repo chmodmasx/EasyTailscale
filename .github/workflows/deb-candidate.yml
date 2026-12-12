@@ -18,8 +18,12 @@ permissions:
 jobs:
   deb:
     if: github.ref == 'refs/heads/development/wayland-only'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -29,6 +33,9 @@ jobs:
           persist-credentials: false
       - name: Install build and test dependencies
         run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev sway grim jq imagemagick zbar-tools fonts-dejavu-core dpkg-dev binutils desktop-file-utils libwayland-cursor0 dbus python3-dbus python3-gi
+      - name: Install Plasma 6 test components on Ubuntu 26.04
+        if: matrix.os == 'ubuntu-26.04'
+        run: sudo bash tests/ci/install-apt.sh plasma-workspace plasma-desktop kwin-wayland breeze breeze-icon-theme kded6 libgl1-mesa-dri wayland-utils
       - name: Install pinned Rust
         run: rustup toolchain install 1.88.0 --profile minimal
       - name: Compile locked Wayland client
@@ -41,11 +48,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/deb-evidence"
+          cp /etc/os-release "$RUNNER_TEMP/deb-evidence/os-release.txt"
+          if command -v plasmashell >/dev/null; then
+            dpkg-query -W plasma-workspace plasma-desktop kwin-wayland > "$RUNNER_TEMP/deb-evidence/plasma-versions.txt"
+          fi
           bash -n packaging/deb/build.sh
           bash -n packaging/deb/test.sh
+          bash -n tests/wayland/plasma-integration.sh
           sha256sum "$RUNNER_TEMP/deb-staging/easy-tailscale-app" > "$RUNNER_TEMP/deb-evidence/binary.sha256"
           bash packaging/deb/build.sh "$RUNNER_TEMP/deb-staging/easy-tailscale-app" "$RUNNER_TEMP/deb-candidate" | tee "$RUNNER_TEMP/deb-evidence/package.txt"
       - name: Install, launch and remove UI package
+        env:
+          EASYTAILSCALE_TEST_PLASMA: ${{ matrix.os == 'ubuntu-26.04' && '1' || '0' }}
         run: |
           set -euo pipefail
           packages=("$RUNNER_TEMP"/deb-candidate/*.deb)
@@ -55,7 +69,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: internal-deb-evidence
+          name: internal-deb-evidence-${{ matrix.os }}
           path: |
             ${{ runner.temp }}/deb-evidence/
             ${{ runner.temp }}/deb-features.txt

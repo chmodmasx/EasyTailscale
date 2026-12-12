@@ -65,3 +65,25 @@ window lifecycle from the installed binary, then removes the package and
 compares daemon observations. No binary artifact is published.
 Pending CI. This does not yet prove enrolled-state preservation in a full
 system or visual notification delivery on Plasma/GNOME.
+
+### Ubuntu 26.04 and Plasma 6 candidate
+
+Commit 17003fc completed all 29 jobs after retrying the five transient
+Docker Hub failures. The DEB installed/previewed/removed successfully,
+including actual pointer-driven Dark, Save and rendered tray restoration
+(run 48863899230). Candidate a78c9f5 passed all 23 triggered jobs, including
+real daemon Stopped notification after managed preference Save and restart
+(run 48872293314, job 150291718017).
+
+Build the same locked source independently on Ubuntu 24.04 and 26.04
+hosted runners; do not imply that the two ELF builds are byte-identical or
+that a 26.04 build supports 24.04. Retain OS and package version evidence.
+On 26.04 additionally start actual KWin 6 and Plasma shell on a private
+virtual Wayland display with a private session bus and isolated home.
+Require the real watcher/host, actual notification service discovery,
+exact application PID/item registration, a rendered native frame,
+KWin close, process retention and SNI activation followed by a new frame.
+The notification discovery is not proof of app notification delivery;
+activation is direct D-Bus, not a physical panel click. This is not a
+complete login-manager/session or pixel/DPI acceptance test. No test
+changes the host daemon or publishes a binary. Pending CI.
