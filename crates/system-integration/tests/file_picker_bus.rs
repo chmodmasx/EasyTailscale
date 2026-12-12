@@ -14,7 +14,10 @@ fn private_portal_picker() {
             choose(Kind::File).await,
             Selection::Selected(path) if path == std::path::Path::new("/synthetic/example file.txt")
         ));
-        assert!(matches!(choose(Kind::Directory).await, Selection::Cancelled));
+        assert!(matches!(
+            choose(Kind::Directory).await,
+            Selection::Cancelled
+        ));
         assert!(matches!(choose(Kind::File).await, Selection::Invalid));
     });
 }

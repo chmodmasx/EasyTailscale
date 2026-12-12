@@ -38,13 +38,10 @@ pub enum Selection {
 /// Single explicit request. The parent is intentionally empty until a
 /// Wayland foreign-toplevel handle is available. No fake parent or X11.
 pub async fn choose(kind: Kind) -> Selection {
-    future::race(
-        choose_once(kind),
-        async {
-            async_io::Timer::after(Duration::from_secs(135)).await;
-            Selection::Unconfirmed
-        },
-    )
+    future::race(choose_once(kind), async {
+        async_io::Timer::after(Duration::from_secs(135)).await;
+        Selection::Unconfirmed
+    })
     .await
 }
 
@@ -100,13 +97,10 @@ async fn request(kind: Kind) -> zbus::Result<Selection> {
     let returned: OwnedObjectPath = chooser.call("OpenFile", &("", title, options)).await?;
     if returned.as_str() != expected.as_str() {
         // Do not accept a response to an unexpected request path.
-        let _ = future::race(
-            request.call::<_, _, ()>("Close", &()),
-            async {
-                async_io::Timer::after(Duration::from_secs(2)).await;
-                Ok(())
-            },
-        )
+        let _ = future::race(request.call::<_, _, ()>("Close", &()), async {
+            async_io::Timer::after(Duration::from_secs(2)).await;
+            Ok(())
+        })
         .await;
         return Ok(Selection::Invalid);
     }
@@ -116,18 +110,14 @@ async fn request(kind: Kind) -> zbus::Result<Selection> {
     })
     .await;
     let Some(response) = response else {
-        let _ = future::race(
-            request.call::<_, _, ()>("Close", &()),
-            async {
-                async_io::Timer::after(Duration::from_secs(2)).await;
-                Ok(())
-            },
-        )
+        let _ = future::race(request.call::<_, _, ()>("Close", &()), async {
+            async_io::Timer::after(Duration::from_secs(2)).await;
+            Ok(())
+        })
         .await;
         return Ok(Selection::Unconfirmed);
     };
-    let (code, mut values): (u32, HashMap<String, OwnedValue>) =
-        response.body().deserialize()?;
+    let (code, mut values): (u32, HashMap<String, OwnedValue>) = response.body().deserialize()?;
     if code == 1 {
         return Ok(Selection::Cancelled);
     }
