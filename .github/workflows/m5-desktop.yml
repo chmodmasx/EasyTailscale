@@ -1,0 +1,30 @@
+name: M5 desktop diagnostics
+on:
+  push:
+    branches: ['development/m5-transfer']
+    paths:
+      - 'crates/ui/**'
+      - 'crates/diagnostics/**'
+      - 'crates/app/**'
+      - 'Cargo.lock'
+      - '.github/workflows/m5-desktop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev
+      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy --component rustfmt
+      - run: cargo +1.88.0 fmt -p easy-tailscale-ui -- --check
+      - run: cargo +1.88.0 clippy --locked -p easy-tailscale-ui --features desktop --all-targets -- -D warnings
+      - run: cargo +1.88.0 test --locked -p easy-tailscale-ui --features desktop
+      - run: cargo +1.88.0 build --locked -p easy-tailscale-app --features experimental-tray

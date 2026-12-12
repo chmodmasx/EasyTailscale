@@ -30,6 +30,17 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
                     .color(palette.muted)
                     .into()
             },
+            if state.preview {
+                space::vertical().height(0).into()
+            } else {
+                navigation(
+                    "Diagnostics",
+                    Page::Diagnostics,
+                    state.page,
+                    state.sidebar_focus.is(Target::Page(Page::Diagnostics)),
+                    palette,
+                )
+            },
             space::vertical(),
             text("Appearance").size(13).color(palette.muted),
             appearance(

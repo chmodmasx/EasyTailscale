@@ -17,6 +17,7 @@ const PREVIEW: &[Target] = &[
 ];
 const LIVE: &[Target] = &[
     Target::Page(Page::Devices),
+    Target::Page(Page::Diagnostics),
     Target::Theme(ThemeChoice::System),
     Target::Theme(ThemeChoice::Light),
     Target::Theme(ThemeChoice::Dark),
@@ -83,6 +84,18 @@ pub fn keyboard_message(event: Event) -> Option<Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_focus_reaches_read_only_diagnostics() {
+        let mut focus = Focus::default();
+        focus.step(false, false);
+        focus.step(false, false);
+        assert!(matches!(
+            focus.action(false),
+            Some(Message::Navigate(Page::Diagnostics))
+        ));
+        assert!(focus.action(true).is_none());
+    }
 
     #[test]
     fn preview_focus_reaches_enrollment_and_live_focus_never_does() {

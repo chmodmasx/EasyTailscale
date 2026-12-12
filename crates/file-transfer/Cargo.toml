@@ -4,5 +4,17 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[dependencies]
+easy-tailscale-core.workspace = true
+iced = { workspace = true, optional = true }
+
+[features]
+default = []
+transfer-preview = ["dep:iced"]
+
+[[example]]
+name = "transfer-preview"
+required-features = ["transfer-preview"]
+
 [lints]
 workspace = true

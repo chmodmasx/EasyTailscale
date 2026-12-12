@@ -16,7 +16,9 @@ pub use version::{Release, VersionReport};
 #[cfg(all(feature = "cli", target_os = "linux"))]
 mod inventory;
 #[cfg(all(feature = "cli", target_os = "linux"))]
-pub use inventory::{ObservedDevice, ObservedNetwork, ReportedPresence, decode_inventory};
+pub use inventory::{
+    ObservedDevice, ObservedNetwork, ReportedPresence, decode_inventory, decode_taildrop_candidates,
+};
 
 #[cfg(all(feature = "cli", target_os = "linux"))]
 mod observation;

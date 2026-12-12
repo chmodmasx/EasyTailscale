@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 easy-tailscale-core = { workspace = true, optional = true }
+easy-tailscale-diagnostics = { path = "../diagnostics", optional = true }
 iced = { workspace = true, optional = true }
 easy-tailscale-design-system = { workspace = true, optional = true }
 
@@ -17,7 +18,7 @@ easy-tailscale-configuration = { path = "../configuration", optional = true }
 
 [features]
 default = []
-desktop = ["dep:easy-tailscale-core", "dep:iced", "dep:easy-tailscale-design-system", "easy-tailscale-design-system/desktop"]
+desktop = ["dep:easy-tailscale-diagnostics", "dep:easy-tailscale-core", "dep:iced", "dep:easy-tailscale-design-system", "easy-tailscale-design-system/desktop"]
 gpu = ["desktop", "iced/wgpu"]
 experimental-tray = ["desktop", "dep:easy-tailscale-system-integration", "dep:easy-tailscale-notifications", "dep:easy-tailscale-configuration"]
 
