@@ -4,9 +4,10 @@ use easy_tailscale_core::{
     Snapshot,
 };
 use easy_tailscale_file_transfer::{
-    Collision, Completion, JobId, Operation, Phase, ReceiveIntent, SendIntent, Slot, Targets,
+    Collision, Completion, JobId, Operation, Phase, Progress, ReceiveIntent, SendIntent, Slot,
+    Targets,
 };
-use iced::widget::{button, column, container, row, text};
+use iced::widget::{button, column, container, progress_bar, row, text};
 use iced::{Element, Fill, Theme};
 use std::path::Path;
 
@@ -22,6 +23,7 @@ enum Message {
     ConfirmReceive,
     CancelOperation,
     WorkerFinished(JobId, Completion),
+    WorkerProgress(JobId, Progress),
 }
 
 #[derive(Default)]
@@ -90,7 +92,7 @@ impl Preview {
         if self.busy()
             && !matches!(
                 message,
-                Message::CancelOperation | Message::WorkerFinished(..)
+                Message::CancelOperation | Message::WorkerFinished(..) | Message::WorkerProgress(..)
             )
         {
             return;
@@ -152,6 +154,9 @@ impl Preview {
                     self.status = "Preview cancellation requested — awaiting completion.";
                 }
             }
+            Message::WorkerProgress(id, progress) => {
+                self.slot.report_progress(id, progress);
+            }
             Message::WorkerFinished(id, result) => {
                 if self.slot.finish(id, result) {
                     self.status = match result {
@@ -210,8 +215,30 @@ impl Preview {
         ]
         .spacing(12);
         let review = if let Phase::Running(id) | Phase::CancelRequested(id) = self.slot.phase() {
+            let measured = self.slot.progress();
+            let progress: Element<'_, Message> = match measured.total {
+                Some(total) if total > 0 => {
+                    let fraction = (measured.bytes as f64 / total as f64) as f32;
+                    column![
+                        text(format!("Fixture bytes: {} / {}", measured.bytes, total)),
+                        progress_bar(0.0..=1.0, fraction),
+                    ]
+                    .into()
+                }
+                _ => text(format!("Fixture bytes: {} (total unknown)", measured.bytes)).into(),
+            };
             column![
                 text(self.status),
+                progress,
+                button("Simulate progress").on_press_maybe(
+                    (measured.bytes < 100).then_some(Message::WorkerProgress(
+                        id,
+                        Progress {
+                            bytes: (measured.bytes + 25).min(100),
+                            total: Some(100),
+                        },
+                    ))
+                ),
                 button("Request preview cancellation").on_press_maybe(
                     matches!(self.slot.phase(), Phase::Running(_))
                         .then_some(Message::CancelOperation)
@@ -321,6 +348,28 @@ mod tests {
         };
         preview.update(Message::WorkerFinished(first, Completion::Accepted));
         assert_eq!(preview.slot.phase(), Phase::Running(second));
+    }
+
+    #[test]
+    fn progress_does_not_complete_or_release_the_preview() {
+        let mut preview = Preview::default();
+        preview.update(Message::ReviewReceive);
+        preview.update(Message::ConfirmReceive);
+        let Phase::Running(id) = preview.slot.phase() else {
+            panic!("expected running preview");
+        };
+        preview.update(Message::WorkerProgress(
+            id,
+            Progress {
+                bytes: 100,
+                total: Some(100),
+            },
+        ));
+        assert!(preview.busy());
+        preview.update(Message::CancelOperation);
+        assert_eq!(preview.slot.phase(), Phase::CancelRequested(id));
+        preview.update(Message::WorkerFinished(id, Completion::Unconfirmed));
+        assert!(!preview.busy());
     }
 
     #[test]

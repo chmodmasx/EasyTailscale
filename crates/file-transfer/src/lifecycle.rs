@@ -31,6 +31,14 @@ pub enum Phase {
     Finished(JobId, Completion),
 }
 
+/// Cumulative worker-reported bytes for the current operation.
+/// An unknown total stays indeterminate; no estimated percentage is fabricated.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Progress {
+    pub bytes: u64,
+    pub total: Option<u64>,
+}
+
 pub struct Work {
     id: JobId,
     operation: Operation,
@@ -48,11 +56,35 @@ impl Work {
 pub struct Slot {
     phase: Phase,
     sequence: u64,
+    progress: Progress,
 }
 
 impl Slot {
     pub fn phase(&self) -> Phase {
         self.phase
+    }
+
+    pub fn progress(&self) -> Progress {
+        self.progress
+    }
+
+    /// Accept monotonic counters only from the active worker. Cancellation
+    /// may race with real progress, but terminal/stale events cannot update it.
+    pub fn report_progress(&mut self, id: JobId, next: Progress) -> bool {
+        if !matches!(
+            self.phase,
+            Phase::Running(active) | Phase::CancelRequested(active) if active == id
+        ) || next.bytes < self.progress.bytes
+            || next.total.is_some_and(|total| next.bytes > total)
+            || self
+                .progress
+                .total
+                .is_some_and(|total| next.total != Some(total))
+        {
+            return false;
+        }
+        self.progress = next;
+        true
     }
 
     pub fn begin(&mut self, operation: Operation) -> Option<Work> {
@@ -62,6 +94,7 @@ impl Slot {
         self.sequence = self.sequence.checked_add(1)?;
         let id = JobId(self.sequence);
         self.phase = Phase::Running(id);
+        self.progress = Progress::default();
         Some(Work { id, operation })
     }
 
@@ -143,6 +176,67 @@ mod tests {
         assert!(!slot.finish(first, Completion::Accepted));
         assert_eq!(slot.phase(), Phase::Running(second));
         assert!(slot.finish(second, Completion::Partial));
+    }
+
+    #[test]
+    fn progress_is_monotonic_and_bound_to_active_job() {
+        let mut slot = Slot::default();
+        let (first, _) = slot.begin(operation()).unwrap().into_parts();
+        assert!(slot.report_progress(
+            first,
+            Progress {
+                bytes: 10,
+                total: None,
+            },
+        ));
+        let measured = Progress {
+            bytes: 20,
+            total: Some(40),
+        };
+        assert!(slot.report_progress(first, measured));
+        for invalid in [
+            Progress {
+                bytes: 19,
+                total: Some(40),
+            },
+            Progress {
+                bytes: 41,
+                total: Some(40),
+            },
+            Progress {
+                bytes: 20,
+                total: Some(50),
+            },
+            Progress {
+                bytes: 20,
+                total: None,
+            },
+        ] {
+            assert!(!slot.report_progress(first, invalid));
+        }
+        assert_eq!(slot.progress(), measured);
+        assert!(slot.finish(first, Completion::Unconfirmed));
+        assert!(!slot.report_progress(first, measured));
+        let (second, _) = slot.begin(operation()).unwrap().into_parts();
+        assert_eq!(slot.progress(), Progress::default());
+        assert!(!slot.report_progress(first, measured));
+        assert!(slot.report_progress(second, measured));
+    }
+
+    #[test]
+    fn full_byte_count_is_not_transport_acknowledgement() {
+        let mut slot = Slot::default();
+        let (id, _) = slot.begin(operation()).unwrap().into_parts();
+        assert_eq!(slot.request_cancel(), Some(id));
+        assert!(slot.report_progress(
+            id,
+            Progress {
+                bytes: 40,
+                total: Some(40),
+            },
+        ));
+        assert_eq!(slot.phase(), Phase::CancelRequested(id));
+        assert!(slot.finish(id, Completion::Unconfirmed));
     }
 
     #[test]

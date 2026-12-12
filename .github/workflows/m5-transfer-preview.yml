@@ -1,7 +1,7 @@
 name: M5 native transfer UI preview
 on:
   push:
-    branches: ['development/m5-transfer-ui', 'development/integration-candidate']
+    branches: ['development/m5-transfer-ui', 'development/integration-candidate', 'development/transfer-progress-preview']
     paths:
       - 'crates/file-transfer/**'
       - 'Cargo.lock'
