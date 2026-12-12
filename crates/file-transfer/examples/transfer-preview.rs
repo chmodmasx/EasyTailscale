@@ -92,7 +92,9 @@ impl Preview {
         if self.busy()
             && !matches!(
                 message,
-                Message::CancelOperation | Message::WorkerFinished(..) | Message::WorkerProgress(..)
+                Message::CancelOperation
+                    | Message::WorkerFinished(..)
+                    | Message::WorkerProgress(..)
             )
         {
             return;
@@ -230,15 +232,15 @@ impl Preview {
             column![
                 text(self.status),
                 progress,
-                button("Simulate progress").on_press_maybe(
-                    (measured.bytes < 100).then_some(Message::WorkerProgress(
+                button("Simulate progress").on_press_maybe((measured.bytes < 100).then_some(
+                    Message::WorkerProgress(
                         id,
                         Progress {
                             bytes: (measured.bytes + 25).min(100),
                             total: Some(100),
                         },
-                    ))
-                ),
+                    )
+                )),
                 button("Request preview cancellation").on_press_maybe(
                     matches!(self.slot.phase(), Phase::Running(_))
                         .then_some(Message::CancelOperation)
