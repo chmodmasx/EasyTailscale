@@ -148,3 +148,9 @@ profile reset, stop/start, pre-removal stop, fresh command lookup and
 physical executable absence all passed, including REMOVE_PASS.
 Evidence artifact 16585981754. This closes the offline package lifecycle
 only; enrolled identity and traffic across a full OS reboot remain open.
+
+### Installed UI and visual notification in complete live Plasma session
+
+Private run 49005169271 (lab commit ef2595f, guest job 150731806965, artifact 16630387019) booted verified Kubuntu 26.04.1 under KVM, without a NIC or host share. The pinned application source d1639fd was built on a hosted Ubuntu 26.04 runner, packed into a private one-day read-only payload, verified on the private runner and installed only inside the disposable live guest. The actual 192-byte serial log contained exactly SESSION_PASS, INSTALL_PASS, NATIVE_FRAME_PASS, SNI_PASS, NOTICE_BEFORE, NOTICE_ACCEPTED, REMOVE_PASS, COMPLETE in that order, each terminated by CRLF. The job returned failure because the host's grep -Fx expected LF; all guest assertions actually completed. Inspected notification-before.ppm, notification-after.ppm and notification-after-2.ppm: the last frame visibly shows the native Plasma popup, EasyTailscale / Tailscale reports Stopped. This was a synthetic typed Rust notification probe, not a real daemon transition, and the app correctly reported the absent CLI. The guest package was removed; no daemon was installed. No release publication.
+
+Private follow-up commit 56bddb0 adds exact ordered marker parsing with CRLF/LF unit tests, real KWin close/SNI restore in the full live session, unchanged preferences and capture evidence. The expanded test is pending; do not report its result based on the earlier artifact. Enrolled reboot, real daemon transitions in the same desktop guest, explicit GUI Quit and physical-device validation remain distinct.
