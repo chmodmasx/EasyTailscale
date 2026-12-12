@@ -139,3 +139,12 @@ a cached executable location even after the file is deleted. Private
 candidate 41d734d clears the command hash and checks package status,
 fresh CLI/daemon resolution and physical package executable paths.
 No changes to official package scripts or timeouts. Pending private CI.
+
+### Offline service lifecycle verified
+
+Private commit 41d734d passed run 48904800827 (job 150404827466).
+Signed package/image verification, install, cold reboot, unregistered
+profile reset, stop/start, pre-removal stop, fresh command lookup and
+physical executable absence all passed, including REMOVE_PASS.
+Evidence artifact 16585981754. This closes the offline package lifecycle
+only; enrolled identity and traffic across a full OS reboot remain open.

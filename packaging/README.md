@@ -87,3 +87,16 @@ The notification discovery is not proof of app notification delivery;
 activation is direct D-Bus, not a physical panel click. This is not a
 complete login-manager/session or pixel/DPI acceptance test. No test
 changes the host daemon or publishes a binary. Pending CI.
+
+### Ubuntu 26.04 first acceptance result
+
+Run 48905114279: Ubuntu 24.04 fully passed. Ubuntu 26.04 compiled the
+locked graph, built a 6,672,612-byte DEB (libc6 >= 2.43), installed it,
+passed all four native previews, both QR decodes, and the private-bus
+managed preference and tray lifecycle. Cleanup removed the package.
+The actual Plasma fixture failed before compositor startup because
+plasmashell --version initializes Qt's Wayland client platform and the
+Wayland socket did not yet exist (job 150405895192, exit 134, artifact
+16586671196). Move that invocation after KWin readiness and scope the
+Qt client platform to the clients, not the virtual compositor. No product
+changes or weakened assertions. Real Plasma integration remains pending.

@@ -19,8 +19,8 @@ chmod 700 "$runtime"
 export XDG_RUNTIME_DIR="$runtime"
 export HOME="$runtime/home" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state"
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME"
-unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET SWAYSOCK
-export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1
+unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET SWAYSOCK QT_QPA_PLATFORM
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true LIBGL_ALWAYS_SOFTWARE=1
 export WAYLAND_DISPLAY=easy-plasma
 client=""
 compositor=""
@@ -34,8 +34,6 @@ cleanup() {
 }
 trap cleanup EXIT
 kwin_wayland --version >"$out/kwin-version.txt"
-plasmashell --version >"$out/plasma-version.txt"
-grep -Eq '6\.[0-9]+' "$out/plasma-version.txt"
 kwin_wayland --virtual --width 1280 --height 800 --socket "$WAYLAND_DISPLAY" --no-lockscreen >"$out/kwin.log" 2>&1 &
 compositor=$!
 ready=false
@@ -45,6 +43,11 @@ for _ in $(seq 1 150); do
   sleep .1
 done
 [[ "$ready" == true ]] || { echo 'INFRA_INVALID: KWin display not ready' >&2; exit 1; }
+# plasmashell constructs a Qt GUI application even for --version.
+# Select the Wayland client platform only after KWin provides its socket.
+export QT_QPA_PLATFORM=wayland
+plasmashell --version >"$out/plasma-version.txt"
+grep -Eq '6\.[0-9]+' "$out/plasma-version.txt"
 kded6 >"$out/kded.log" 2>&1 &
 kded=$!
 plasmashell --no-respawn >"$out/plasmashell.log" 2>&1 &
