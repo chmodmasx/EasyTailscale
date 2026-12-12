@@ -8,3 +8,5 @@ Require native xdg_shell windows, actual keyboard input, exact selected
 synthetic file/folder paths, and actual cancellation. No mock backend,
 physical host input or production data. Screenshot artifacts retained.
 Pending CI; the preceding mock D-Bus and Iced tests passed independently.
+
+Initial run 49034977239: GTK opened an actual focused xdg_shell file dialog (artifact 16642651834); the automated path selection did not complete. KDE backend aborted with missing Qt shell integration (artifact 16643000583). Add the explicit Qt Wayland package for KDE, PipeWire runtime config, private FUSE mount cleanup, longer input sequencing and intermediate screenshots. No product portal code changed; both backends remain pending real selection/cancellation acceptance.

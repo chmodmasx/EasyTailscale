@@ -21,7 +21,9 @@ jobs:
         env:
           BACKEND: ${{ matrix.backend }}
         run: |
-          sudo bash tests/ci/install-apt.sh dbus sway grim jq wtype fonts-dejavu-core xdg-desktop-portal "xdg-desktop-portal-$BACKEND" libgl1-mesa-dri
+          packages=(dbus sway grim jq wtype fonts-dejavu-core xdg-desktop-portal "xdg-desktop-portal-$BACKEND" libgl1-mesa-dri fuse3 pipewire)
+          if [[ "$BACKEND" == kde ]]; then packages+=(qt6-wayland); fi
+          sudo bash tests/ci/install-apt.sh "${packages[@]}"
       - run: rustup toolchain install 1.88.0 --profile minimal
       - name: Build exact Rust portal probe
         run: |

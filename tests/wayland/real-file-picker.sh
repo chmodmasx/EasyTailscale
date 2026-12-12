@@ -14,6 +14,9 @@ cleanup() {
   for pid in "$client" "$portal_pid" "$backend_pid"; do
     if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
   done
+  if [[ -n "${runtime:-}" ]] && mountpoint -q "$runtime/doc"; then
+    fusermount3 -u "$runtime/doc" || fusermount3 -uz "$runtime/doc"
+  fi
   stop_wayland
 }
 trap cleanup EXIT
@@ -41,7 +44,7 @@ dpkg-query -W xdg-desktop-portal "$package" >"$out/versions.txt"
 backend_exe="$(dpkg -L "$package" | grep -E "/xdg-desktop-portal-$backend$" | while IFS= read -r p; do if [[ -f "$p" && -x "$p" ]]; then printf '%s\n' "$p"; fi; done)"
 portal_exe="$(dpkg -L xdg-desktop-portal | grep -E '/xdg-desktop-portal$' | while IFS= read -r p; do if [[ -f "$p" && -x "$p" ]]; then printf '%s\n' "$p"; fi; done)"
 test -x "$backend_exe" && test -x "$portal_exe"
-"$backend_exe" >"$out/backend.log" 2>&1 &
+QT_DEBUG_PLUGINS=1 "$backend_exe" >"$out/backend.log" 2>&1 &
 backend_pid=$!
 owner="org.freedesktop.impl.portal.desktop.$backend"
 ready=false
@@ -88,13 +91,26 @@ wait_marker() {
     kill -0 "$client" || return 1
     sleep .15
   done
+  grim -o HEADLESS-1 "$out/marker-$marker-timeout.png" || true
+  swaymsg -t get_tree -r >"$out/marker-$marker-timeout-tree.json" || true
   return 1
 }
+enter_path() {
+  local path="$1" label="$2"
+  # Keep a single virtual keyboard alive across focus, the location-entry
+  # transition, text entry and Return. Retain both intermediate screens.
+  wtype -s 1200 -M ctrl -k l -m ctrl -s 1800 "$path" -s 1800 -k Return -s 1500 >"$out/$label-input.log" 2>&1 &
+  local input_pid=$!
+  sleep 3.8
+  grim -o HEADLESS-1 "$out/$label-location.png" || true
+  wait "$input_pid"
+  grim -o HEADLESS-1 "$out/$label-after-input.png" || true
+}
 wait_dialog 'Select a file' file
-wtype -s 600 -M ctrl -k l -m ctrl -s 500 "$HOME/fixture file.txt" -s 400 -k Return -s 800
+enter_path "$HOME/fixture file.txt" file
 wait_marker FILE_PASS
 wait_dialog 'Select a destination folder' directory
-wtype -s 600 -M ctrl -k l -m ctrl -s 500 "$HOME/fixture-folder" -s 400 -k Return -s 800
+enter_path "$HOME/fixture-folder" directory
 # A folder chooser may navigate into the folder before accepting it.
 # Only send Return again while the exact original dialog remains focused.
 if ! grep -Fxq 'REAL_PICKER: DIRECTORY_PASS' "$out/probe.log"; then
