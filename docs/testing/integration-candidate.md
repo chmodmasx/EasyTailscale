@@ -34,3 +34,7 @@ Combine previously passing picker (3449dc0), progress (a7c361f) and internal ico
 ## Third candidate: real transport regression
 
 Integrate the passing isolated progress fixture b34ed09 (run 49035455180), retaining target, collision/transfer and progress scenarios in the same fail-fast-disabled matrix. Session D-Bus now also triggers when transfer examples change, because its workspace format check covers those sources. Production remains disabled: the fixture does not provide an atomic profile-bound mutation or production receive safety. Re-run all affected gates on this candidate before acceptance.
+
+## Fourth candidate: outgoing event contract and asset evidence
+
+The three real isolated Taildrop scenarios passed run 49038675379 and Session D-Bus passed run 49038675272 on b82198d. Merge the independently approved worker-domain contract (0896cb1, run 49038964377) and asset evidence collector (05685fb, run 49038830515, artifact 16644371686) from the same parent, without replacing unrelated source. Production profile-bound dispatch and safe receive commit are still unimplemented. The audit reports three tracked asset/locale entries and fourteen workspace packages without declared licenses; rights, maintainer, naming and authorization remain pending. Real portal folder/cancel acceptance is still a separate gate; do not merge the experimental portal branch until it passes.

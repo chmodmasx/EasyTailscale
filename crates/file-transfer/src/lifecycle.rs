@@ -1,6 +1,6 @@
 //! Single-operation lifecycle; no network, filesystem, implicit retries or
 //! claim that cancelling a dispatched request stops a remote side effect.
-use crate::{ConfirmedReceive, ConfirmedSend};
+use crate::{ConfirmedReceive, ConfirmedSend, SendProgressBinding};
 
 pub enum Operation {
     Send(ConfirmedSend),
@@ -45,6 +45,25 @@ pub struct Work {
 }
 
 impl Work {
+    /// Bind an operation ID chosen before dispatch to the confirmed send's
+    /// recipient and local job. A binding grants no daemon authority.
+    pub fn bind_send_progress(
+        self,
+        operation_id: String,
+    ) -> Result<(ConfirmedSend, SendProgressBinding), Self> {
+        match self.operation {
+            Operation::Send(send) if !operation_id.trim().is_empty() => {
+                let binding =
+                    SendProgressBinding::new(self.id, operation_id, send.target().to_owned());
+                Ok((send, binding))
+            }
+            operation => Err(Self {
+                id: self.id,
+                operation,
+            }),
+        }
+    }
+
     pub fn into_parts(self) -> (JobId, Operation) {
         (self.id, self.operation)
     }
