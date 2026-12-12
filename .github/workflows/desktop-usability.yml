@@ -1,0 +1,47 @@
+name: Native Wayland scale and keyboard
+on:
+  push:
+    branches: ['development/wayland-only']
+    paths:
+      - 'tests/wayland/scale-keyboard.sh'
+      - 'tests/wayland/session.sh'
+      - 'crates/ui/**'
+      - 'crates/design-system/**'
+      - 'crates/app/**'
+      - 'Cargo.lock'
+      - 'tests/ci/**'
+      - '.github/workflows/desktop-usability.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  usability:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ['1', '1.25', '1.5', '2', keyboard]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev sway grim jq imagemagick zbar-tools fonts-dejavu-core wtype dbus
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: cargo +1.88.0 build --locked -p easy-tailscale-app --features desktop
+      - name: Native scale or keyboard oracle
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          bash -n tests/wayland/scale-keyboard.sh
+          timeout --kill-after=5s 120s dbus-run-session -- bash tests/wayland/scale-keyboard.sh "$MODE" target/debug/easy-tailscale-app "$RUNNER_TEMP/usability-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: usability-${{ matrix.mode }}
+          path: ${{ runner.temp }}/usability-evidence/
+          if-no-files-found: warn
+          retention-days: 7

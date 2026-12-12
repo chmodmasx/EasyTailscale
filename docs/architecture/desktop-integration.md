@@ -266,3 +266,7 @@ headless job without tray extensions, validating native frames and
 notification acceptance; no full login session or visible popup claim.
 The optional M5 domain is developed in its own branch; no M5 dependency
 on the unfinished M4 visual/session gates and no product release implied.
+
+### Independent usability and visual gates
+
+Commit 243d528 completed 32/32 M4 jobs. Ubuntu 26.04 Plasma 6.6.7 and GNOME 50.1 accepted the real typed Rust notification transport. Separate scale matrix checks actual Sway output scale 100/125/150/200%, native logical surface, screenshot dimensions and QR decoding; keyboard-only navigation is its own job and is not screen-reader certification. Separate Plasma visual workflow uses the official Spectacle client without policy overrides, captures before and after one synthetic notification, and retains screenshots for visual review. A changed screenshot is not proof of notification presentation. No existing DEB gate depends on this opt-in capture. Pending CI.

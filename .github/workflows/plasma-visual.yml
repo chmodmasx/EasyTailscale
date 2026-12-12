@@ -1,0 +1,44 @@
+name: Plasma notification visual evidence
+on:
+  push:
+    branches: ['development/wayland-only']
+    paths:
+      - 'tests/wayland/plasma-integration.sh'
+      - 'tests/wayland/build-notification-probe.sh'
+      - 'crates/system-integration/**'
+      - 'crates/notifications/**'
+      - 'Cargo.lock'
+      - '.github/workflows/plasma-visual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev jq imagemagick dbus python3-dbus fonts-dejavu-core plasma-workspace plasma-desktop kwin-wayland breeze breeze-icon-theme kded6 libgl1-mesa-dri wayland-utils spectacle
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Build app and actual notification transport
+        run: |
+          cargo +1.88.0 build --locked -p easy-tailscale-app --features experimental-tray
+          install -Dm755 target/debug/easy-tailscale-app "$RUNNER_TEMP/visual-app"
+          bash tests/wayland/build-notification-probe.sh "$RUNNER_TEMP/visual-probe"
+      - name: Capture real Plasma notification before and after
+        env:
+          EASYTAILSCALE_TEST_VISUAL: '1'
+          EASYTAILSCALE_NATIVE_NOTIFICATION_PROBE: ${{ runner.temp }}/visual-probe
+        run: timeout --kill-after=5s 200s dbus-run-session -- bash tests/wayland/plasma-integration.sh "$RUNNER_TEMP/visual-app" "$RUNNER_TEMP/visual-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: plasma-visual-evidence
+          path: ${{ runner.temp }}/visual-evidence/
+          if-no-files-found: warn
+          retention-days: 7

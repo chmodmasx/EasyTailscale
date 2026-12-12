@@ -126,3 +126,5 @@ sends one synthetic typed notice to the actual server. Server acceptance
 is not a claim of visible notification rendering or a full login session.
 A separate GNOME Shell workflow checks no host discovery, native frame and
 real notification transport, without a tray extension. Pending CI.
+
+Commit 243d528: all 32 M4 jobs passed, including both DEB variants and native notification server acceptance on Plasma 6.6.7 and GNOME 50.1. Full graphical login, screenshot verification, physical GPU, screen reader and enrolled full-system lifecycle remain separate.
