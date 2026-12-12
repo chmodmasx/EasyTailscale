@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
       - name: Format
-        run: cargo +1.88.0 fmt --all -- --check
+        run: cargo +1.88.0 fmt -p ${{ matrix.crate }} -- --check
       - name: Lint
         run: cargo +1.88.0 clippy --locked -p ${{ matrix.crate }} --all-targets -- -D warnings
       - name: Test

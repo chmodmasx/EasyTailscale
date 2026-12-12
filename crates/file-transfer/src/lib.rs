@@ -101,8 +101,18 @@ fn eligible<'a>(
         return Err(Rejection::CapabilityUnavailable);
     }
     if target.trim().is_empty()
-        || snapshot.peers.iter().filter(|peer| peer.id == target).count() != 1
-        || targets.eligible_ids.iter().filter(|id| *id == target).count() != 1
+        || snapshot
+            .peers
+            .iter()
+            .filter(|peer| peer.id == target)
+            .count()
+            != 1
+        || targets
+            .eligible_ids
+            .iter()
+            .filter(|id| *id == target)
+            .count()
+            != 1
     {
         return Err(Rejection::InvalidTarget);
     }
