@@ -121,7 +121,7 @@ func observeFixtureTransfer(parent context.Context, client *local.Client, peer t
 			return errors.New("fixture operation name already exists")
 		}
 	}
-	updates := make(chan *ipn.Notify, 8)
+	updates := make(chan ipn.Notify, 8)
 	go func() {
 		defer close(updates)
 		for {
