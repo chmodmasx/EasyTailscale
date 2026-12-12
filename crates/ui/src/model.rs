@@ -234,7 +234,9 @@ impl Demo {
                 self.system_dark = matches!(mode, Mode::Dark);
             }
             Message::Navigate(page)
-                if self.preview || matches!(page, Page::Devices | Page::Diagnostics) =>
+                if self.preview
+                    || (matches!(page, Page::Devices | Page::Diagnostics)
+                        && !self.action.busy()) =>
             {
                 if !self.preview {
                     self.pending.clear();

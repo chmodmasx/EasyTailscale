@@ -8,7 +8,7 @@ desktop_mode="${2:-}"
 benchmark_order="${3:-abba}"
 case "$benchmark_order" in abba|baab) ;; *) exit 2 ;; esac
 if [[ "$desktop_mode" != desktop-benchmark && "$benchmark_order" != abba ]]; then exit 2; fi
-case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-ipn-startup|desktop-ipn-repeat|desktop-benchmark|desktop-notifications|taildrop) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-ipn-startup|desktop-ipn-repeat|desktop-benchmark|desktop-notifications|taildrop-targets|taildrop-transfer) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -41,7 +41,7 @@ install -m 0644 tests/tailscale/service-traffic.sh "$work/service-traffic.sh"
 install -m 0644 tests/tailscale/stopped-persistence.sh "$work/stopped-persistence.sh"
 install -m 0644 tests/tailscale/approval.sh "$work/approval.sh"
 install -m 0644 tests/tailscale/ipn-watch.sh "$work/ipn-watch.sh"
-if [[ "$desktop_mode" == taildrop ]]; then
+if [[ "$desktop_mode" == taildrop-targets || "$desktop_mode" == taildrop-transfer ]]; then
   cargo +1.88.0 test --locked -p easy-tailscale-tailscale-client --features cli --test taildrop --no-run --message-format=json > "$work/taildrop-build.json"
   taildrop_test="$(python3 -c 'import json,sys; print(next(x["executable"] for x in map(json.loads,sys.stdin) if x.get("reason")=="compiler-artifact" and x.get("target",{}).get("name")=="taildrop" and x.get("executable")))' < "$work/taildrop-build.json")"
   install -m 0755 "$taildrop_test" "$work/taildrop-tests"
@@ -301,9 +301,13 @@ timeout "$fixture_timeout" docker run --rm --network none --cap-drop ALL \
           stopped_persistence_gate
           exit 0
         fi
-        if [[ "$EASY_FIXTURE_MODE" == taildrop ]]; then
+        if [[ "$EASY_FIXTURE_MODE" == taildrop-targets || "$EASY_FIXTURE_MODE" == taildrop-transfer ]]; then
           source /usr/local/bin/taildrop.sh
-          taildrop_gate || failure taildrop
+          if [[ "$EASY_FIXTURE_MODE" == taildrop-targets ]]; then
+            taildrop_targets_gate || failure taildrop-targets
+          else
+            taildrop_transfer_gate || failure taildrop-transfer
+          fi
           exit 0
         fi
         if [[ "$EASY_FIXTURE_MODE" == service-traffic ]]; then

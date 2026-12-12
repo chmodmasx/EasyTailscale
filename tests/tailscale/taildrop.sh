@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Test-only synthetic files and two daemon sockets in network-none fixture.
-taildrop_gate() {
-  [[ "$EASY_FIXTURE_MODE" == taildrop ]]
-  local ready=false target="" dir
+taildrop_targets_gate() {
+  [[ "$EASY_FIXTURE_MODE" == taildrop-targets ]] || return 1
+  local ready=false
   for _ in $(seq 1 80); do
     if /usr/local/bin/taildrop-tests --ignored --exact actual_taildrop_candidate --nocapture >/tmp/taildrop-candidate.log 2>&1; then
       ready=true
@@ -10,8 +10,19 @@ taildrop_gate() {
     fi
     sleep .25
   done
-  [[ "$ready" == true ]] || return 1
+  if [[ "$ready" != true ]]; then
+    # The test assertion includes only fixed fixture names and typed errors.
+    cat /tmp/taildrop-candidate.log >&2
+    /usr/bin/tailscale version --daemon --json | grep -oE '"majorMinorPatch"[[:space:]]*:[[:space:]]*"[^"]+"' >&2 || true
+    /usr/bin/tailscale status --json | grep -oE '"TaildropTarget"[[:space:]]*:[[:space:]]*[0-9]+' | sort | uniq -c >&2 || true
+    return 1
+  fi
   cat /tmp/taildrop-candidate.log
+}
+
+taildrop_transfer_gate() {
+  [[ "$EASY_FIXTURE_MODE" == taildrop-transfer ]] || return 1
+  local target="" dir
   # The official target list is obtained from the actual daemon. No
   # arbitrary host, network, user-selected data or production command.
   target="$(/usr/bin/tailscale file cp --targets | awk 'NR==1 {print $1} END {if (NR!=1) exit 1}')" || return 1

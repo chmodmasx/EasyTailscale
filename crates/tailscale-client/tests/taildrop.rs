@@ -29,8 +29,14 @@ fn stopped_is_not_empty_authoritative_catalog() {
 #[test]
 #[ignore = "requires disposable isolated two-daemon fixture"]
 fn actual_taildrop_candidate() {
-    assert_eq!(std::env::var("EASY_FIXTURE_MODE").as_deref(), Ok("taildrop"));
-    let candidates = CliStatus.taildrop_candidates().unwrap().unwrap();
+    assert_eq!(
+        std::env::var("EASY_FIXTURE_MODE").as_deref(),
+        Ok("taildrop-targets")
+    );
+    let candidates = CliStatus
+        .taildrop_candidates()
+        .expect("candidate discovery")
+        .expect("identified running inventory");
     assert_eq!(candidates.len(), 1);
     assert_eq!(candidates[0].name, "fixture-b");
     println!("Real daemon Taildrop candidate: PASS");

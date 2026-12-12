@@ -183,7 +183,7 @@ fn update(
     }
     let leaving_authorization = !state.preview
         && state.page == model::Page::Enrollment
-        && matches!(message, Message::Navigate(model::Page::Devices));
+        && matches!(message, Message::Navigate(model::Page::Devices | model::Page::Diagnostics));
     let pending_finished = !state.preview
         && state.page == model::Page::Devices
         && matches!(
@@ -245,7 +245,7 @@ fn update_with_events(
     let ordinary = update(state, message, probe, pending, enrollment, action);
     let allowed = state.can_event_read();
     let observation = match state.page {
-        model::Page::Devices => {
+        model::Page::Devices | model::Page::Diagnostics => {
             let requested = state.ipn.as_mut().and_then(|runtime| {
                 if tick {
                     runtime.note_safety_tick();

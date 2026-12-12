@@ -17,6 +17,10 @@ jobs:
   taildrop:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [taildrop-targets, taildrop-transfer]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -54,4 +58,4 @@ jobs:
           bash -n tests/wayland/session.sh
           bash -n tests/wayland/build-pointer.sh
       - name: Run two official daemons in a network-isolated container
-        run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" taildrop
+        run: bash tests/tailscale/enrolled-status.sh "$RUNNER_TEMP/easy-fixture" "${{ matrix.scenario }}"

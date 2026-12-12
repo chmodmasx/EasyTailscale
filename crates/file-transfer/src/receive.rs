@@ -99,10 +99,11 @@ mod tests {
         assert_eq!(Collision::default(), Collision::Skip);
         let path = Path::new("/tmp/fixture");
         for collision in [Collision::Skip, Collision::Rename] {
-            let confirmed = ReceiveIntent::prepare(&snapshot, Capability::Available, path, collision)
-                .unwrap()
-                .confirm(&snapshot, Capability::Available)
-                .unwrap();
+            let confirmed =
+                ReceiveIntent::prepare(&snapshot, Capability::Available, path, collision)
+                    .unwrap()
+                    .confirm(&snapshot, Capability::Available)
+                    .unwrap();
             assert_eq!(confirmed.directory(), path);
             assert_eq!(confirmed.collision(), collision);
         }
