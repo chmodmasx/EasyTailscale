@@ -145,7 +145,8 @@ if [[ "$backend" == gtk ]]; then
   # disabled. Navigate to the isolated Home and select its only directory.
   click_dialog "$folder_title" 60 106
   grim -o HEADLESS-1 "$out/directory-home.png"
-  click_dialog "$folder_title" 220 84
+  # GTK lists the disabled file at y=130 and the selectable folder at y=155.
+  click_dialog "$folder_title" 245 155
   if focused_dialog "$folder_title"; then
     grim -o HEADLESS-1 "$out/directory-selected.png"
     click_dialog "$folder_title" 1232 23
