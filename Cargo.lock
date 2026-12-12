@@ -692,6 +692,7 @@ name = "easy-tailscale-file-transfer"
 version = "0.1.0-alpha.0"
 dependencies = [
  "easy-tailscale-core",
+ "iced",
 ]
 
 [[package]]

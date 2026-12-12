@@ -1,0 +1,51 @@
+name: M5 native transfer UI preview
+on:
+  push:
+    branches: ['development/m5-transfer-ui']
+    paths:
+      - 'crates/file-transfer/**'
+      - 'Cargo.lock'
+      - '.github/workflows/m5-transfer-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev sway grim jq imagemagick fonts-dejavu-core dbus
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - run: cargo +1.88.0 test --locked -p easy-tailscale-file-transfer --features transfer-preview --example transfer-preview
+      - run: cargo +1.88.0 clippy --locked -p easy-tailscale-file-transfer --features transfer-preview --example transfer-preview -- -D warnings
+      - run: cargo +1.88.0 fmt -p easy-tailscale-file-transfer -- --check
+      - run: cargo +1.88.0 build --locked -p easy-tailscale-file-transfer --features transfer-preview --example transfer-preview
+      - name: Native synthetic UI screenshot
+        run: |
+          mkdir -p "$RUNNER_TEMP/transfer-preview"
+          timeout --kill-after=5s 90s dbus-run-session -- bash -ec '
+            source tests/wayland/session.sh
+            client=""
+            trap '\''if [[ -n "$client" ]]; then kill "$client" 2>/dev/null || true; wait "$client" 2>/dev/null || true; fi; stop_wayland'\'' EXIT
+            start_wayland "$RUNNER_TEMP/transfer-preview/sway.log"
+            target/debug/examples/transfer-preview >"$RUNNER_TEMP/transfer-preview/app.log" 2>&1 &
+            client=$!
+            wait_native_surface "$client" "EasyTailscale — Transfer preview"
+            sleep 1
+            capture_wayland "$RUNNER_TEMP/transfer-preview/preview.png"
+            colors="$(identify -format "%k" "$RUNNER_TEMP/transfer-preview/preview.png")"
+            test "$colors" -gt 16
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: transfer-preview-evidence
+          path: ${{ runner.temp }}/transfer-preview/
+          if-no-files-found: warn
+          retention-days: 7
