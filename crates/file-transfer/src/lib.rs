@@ -236,10 +236,7 @@ mod tests {
             Ok(_) => panic!("empty transport identifier accepted"),
             Err(work) => work,
         };
-        let (_, binding) = work
-            .bind_send_progress("operation-a".into())
-            .ok()
-            .unwrap();
+        let (_, binding) = work.bind_send_progress("operation-a".into()).ok().unwrap();
         let event = |operation_id, peer_id, bytes| OutgoingProgress {
             operation_id,
             peer_id,
