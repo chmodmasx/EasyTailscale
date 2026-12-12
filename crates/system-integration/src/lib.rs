@@ -3,6 +3,8 @@
 #[cfg(feature = "session-dbus")]
 pub mod session;
 #[cfg(feature = "session-dbus")]
+pub mod file_picker;
+#[cfg(feature = "session-dbus")]
 pub mod tray;
 
 /// A watcher name alone is insufficient: a registered host must be present.

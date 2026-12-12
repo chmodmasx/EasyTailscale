@@ -1,0 +1,35 @@
+name: Native file and folder picker
+on:
+  push:
+    branches: ['development/native-file-picker']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portal:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo bash tests/ci/install-apt.sh dbus python3-dbus python3-gi
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - run: cargo +1.88.0 test --locked -p easy-tailscale-system-integration --features session-dbus
+      - run: cargo +1.88.0 clippy --locked -p easy-tailscale-system-integration --features session-dbus --all-targets -- -D warnings
+      - run: cargo +1.88.0 fmt -p easy-tailscale-system-integration -- --check
+      - name: Private D-Bus request and immediate response
+        env:
+          EASYTAILSCALE_TEST_PRIVATE_BUS: '1'
+        run: |
+          timeout --kill-after=5s 90s dbus-run-session -- bash -ec '
+            /usr/bin/python3 tests/wayland/file-picker-mock.py &
+            server=$!
+            trap "kill $server 2>/dev/null || true" EXIT
+            for i in $(seq 1 50); do
+              if busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.portal.Desktop | grep -Fxq "b true"; then break; fi
+              sleep .1
+            done
+            busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.portal.Desktop | grep -Fxq "b true"
+            cargo +1.88.0 test --locked -p easy-tailscale-system-integration --features session-dbus --test file_picker_bus -- --ignored --nocapture
+          '
