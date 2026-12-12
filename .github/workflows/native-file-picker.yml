@@ -33,3 +33,36 @@ jobs:
             busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.portal.Desktop | grep -Fxq "b true"
             cargo +1.88.0 test --locked -p easy-tailscale-system-integration --features session-dbus --test file_picker_bus -- --ignored --nocapture
           '
+  ui:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev sway grim jq imagemagick fonts-dejavu-core dbus
+      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy --component rustfmt
+      - run: cargo +1.88.0 clippy --locked -p easy-tailscale-file-transfer --features file-picker-preview --example file-picker-preview -- -D warnings
+      - run: cargo +1.88.0 build --locked -p easy-tailscale-file-transfer --features file-picker-preview --example file-picker-preview
+      - name: Native Wayland surface
+        run: |
+          mkdir -p "$RUNNER_TEMP/picker"
+          timeout --kill-after=5s 90s dbus-run-session -- bash -ec '
+            source tests/wayland/session.sh
+            client=""
+            trap '\''if [[ -n "$client" ]]; then kill "$client" 2>/dev/null || true; wait "$client" 2>/dev/null || true; fi; stop_wayland'\'' EXIT
+            start_wayland "$RUNNER_TEMP/picker/sway.log"
+            target/debug/examples/file-picker-preview >"$RUNNER_TEMP/picker/app.log" 2>&1 &
+            client=$!
+            wait_native_surface "$client" "EasyTailscale — Native file picker"
+            sleep 1
+            capture_wayland "$RUNNER_TEMP/picker/preview.png"
+            test "$(identify -format "%k" "$RUNNER_TEMP/picker/preview.png")" -gt 16
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-picker-preview
+          path: ${{ runner.temp }}/picker/
+          if-no-files-found: warn
+          retention-days: 7

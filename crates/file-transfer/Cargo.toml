@@ -7,14 +7,20 @@ publish.workspace = true
 [dependencies]
 easy-tailscale-core.workspace = true
 iced = { workspace = true, optional = true }
+easy-tailscale-system-integration = { path = "../system-integration", optional = true, features = ["session-dbus"] }
 
 [features]
 default = []
 transfer-preview = ["dep:iced"]
+file-picker-preview = ["dep:iced", "dep:easy-tailscale-system-integration"]
 
 [[example]]
 name = "transfer-preview"
 required-features = ["transfer-preview"]
+
+[[example]]
+name = "file-picker-preview"
+required-features = ["file-picker-preview"]
 
 [lints]
 workspace = true
