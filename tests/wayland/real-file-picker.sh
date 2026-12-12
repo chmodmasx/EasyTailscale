@@ -139,7 +139,25 @@ wait_dialog 'Select a file' file
 enter_path 'Select a file' "$HOME/fixture file.txt" file
 wait_marker FILE_PASS
 wait_dialog 'Select a destination folder' directory
-enter_path 'Select a destination folder' "$HOME/fixture-folder" directory
+folder_title='Select a destination folder'
+if [[ "$backend" == gtk ]]; then
+  # In the actual GTK directory chooser the location entry leaves Select
+  # disabled. Navigate to the isolated Home and select its only directory.
+  click_dialog "$folder_title" 60 106
+  grim -o HEADLESS-1 "$out/directory-home.png"
+  click_dialog "$folder_title" 220 84
+  if focused_dialog "$folder_title"; then
+    grim -o HEADLESS-1 "$out/directory-selected.png"
+    click_dialog "$folder_title" 1232 23
+  fi
+else
+  # KDE's directory chooser is a different Qt layout from its file chooser.
+  # Its text field is already focused and Choose sits above Cancel.
+  wtype -M ctrl -k a -m ctrl "$HOME/fixture-folder" -s 500
+  grim -o HEADLESS-1 "$out/directory-location.png"
+  click_dialog "$folder_title" 1230 747
+fi
+grim -o HEADLESS-1 "$out/directory-after-input.png" || true
 wait_marker DIRECTORY_PASS
 wait_dialog 'Select a file' cancellation
 wtype -s 600 -k Escape -s 800
