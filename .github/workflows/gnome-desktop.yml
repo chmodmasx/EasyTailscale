@@ -1,7 +1,7 @@
 name: Native GNOME desktop integration
 on:
   push:
-    branches: ['development/wayland-only']
+    branches: ['development/wayland-only', 'development/integration-candidate']
     paths:
       - 'tests/wayland/gnome-integration.sh'
       - 'tests/wayland/build-notification-probe.sh'

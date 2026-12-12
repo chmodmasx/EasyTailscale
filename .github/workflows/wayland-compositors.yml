@@ -2,7 +2,7 @@ name: Native Wayland compositor compatibility
 
 on:
   push:
-    branches: ['development/wayland-only', main]
+    branches: ['development/wayland-only', main, 'development/integration-candidate']
     paths:
       - 'tests/wayland/**'
       - 'tests/ci/**'

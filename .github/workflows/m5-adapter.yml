@@ -1,7 +1,7 @@
 name: M5 Taildrop adapter contract
 on:
   push:
-    branches: ['development/m5-transfer']
+    branches: ['development/m5-transfer', 'development/integration-candidate']
     paths:
       - 'crates/tailscale-client/**'
       - 'Cargo.lock'

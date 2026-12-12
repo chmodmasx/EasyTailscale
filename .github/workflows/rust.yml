@@ -2,7 +2,7 @@ name: Rust core
 
 on:
   push:
-    branches: [main, 'development/wayland-only']
+    branches: [main, 'development/wayland-only', 'development/integration-candidate']
   pull_request:
     branches: [main]
   workflow_dispatch:

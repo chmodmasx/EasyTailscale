@@ -1,7 +1,7 @@
 name: Experimental tray desktop
 on:
   push:
-    branches: ['development/wayland-only']
+    branches: ['development/wayland-only', 'development/integration-candidate']
     paths:
       - '.github/workflows/experimental-tray.yml'
       - 'tests/tray/**'
@@ -16,7 +16,7 @@ permissions:
   contents: read
 jobs:
   tray:
-    if: github.ref == 'refs/heads/development/wayland-only'
+    if: github.ref == 'refs/heads/development/wayland-only' || github.ref == 'refs/heads/development/integration-candidate'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:

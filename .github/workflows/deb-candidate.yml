@@ -1,7 +1,7 @@
 name: Internal DEB candidate
 on:
   push:
-    branches: ['development/wayland-only']
+    branches: ['development/wayland-only', 'development/integration-candidate']
     paths:
       - 'packaging/deb/**'
       - 'crates/**'
@@ -17,7 +17,7 @@ permissions:
   contents: read
 jobs:
   deb:
-    if: github.ref == 'refs/heads/development/wayland-only'
+    if: github.ref == 'refs/heads/development/wayland-only' || github.ref == 'refs/heads/development/integration-candidate'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:

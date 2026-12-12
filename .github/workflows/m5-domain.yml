@@ -1,7 +1,7 @@
 name: M5 isolated domain gates
 on:
   push:
-    branches: ['development/m5-transfer']
+    branches: ['development/m5-transfer', 'development/integration-candidate']
     paths:
       - 'crates/file-transfer/**'
       - 'crates/diagnostics/**'

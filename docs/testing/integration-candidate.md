@@ -1,0 +1,28 @@
+# Combined M4/M5 candidate
+
+This branch combines M4 native desktop and M5 diagnostics, Taildrop contracts,
+real isolated daemon transport tests and synthetic transfer UI. Both original
+branches remain independently testable. All activated public workflows use
+hosted runners, not the private self-hosted runner.
+
+- M4: cec9738be902ccb4ccf328d89ae425d74ed25f33
+- M5 UI/domain: 6b20a2c89fd0732ebf718323472c01edfc34dbd5
+- Explicitly resolve sidebar navigation/diagnostics and observation scheduling;
+  preserve native keyboard focus and add the read-only diagnostics target.
+- Rustfmt fixes from previous UI CI; no production transfer transport enabled.
+- Preserve native Wayland-only features and pinned Rust/Cargo.lock.
+- Scale, keyboard, GNOME, Plasma, DEB, enrolled, domain and transport gates run
+  on this branch. Failed hosted Spectacle capture is retained on the original
+  branch; QEMU visual evidence supersedes it for visual proof only.
+- Full guest acceptance stays on DevelopmentLab with reviewed pinned source.
+
+## Release blockers
+
+No release license or trademark/branding approval has been selected.
+Do not publish release or binary package. No atomic expected-profile condition
+exists on the reviewed upstream Taildrop mutation APIs. Production remains
+fail-closed; isolated fixtures can exercise transport. Native file picker,
+production progress/cancel, complete keyboard accessibility, enrolled OS
+reboot and recovery remain separate acceptance items.
+
+Do not merge to main before evidence review.

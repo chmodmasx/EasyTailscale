@@ -2,7 +2,7 @@ name: M5 Taildrop isolated transport
 
 on:
   push:
-    branches: ['development/m5-transfer']
+    branches: ['development/m5-transfer', 'development/integration-candidate']
     paths:
       - 'tests/tailscale/**'
       - 'crates/tailscale-client/**'

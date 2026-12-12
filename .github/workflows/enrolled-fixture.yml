@@ -2,7 +2,7 @@ name: Enrolled integration fixture
 
 on:
   push:
-    branches: [main, 'development/m2a-readonly', 'development/wayland-only']
+    branches: [main, 'development/m2a-readonly', 'development/wayland-only', 'development/integration-candidate']
     paths:
       - 'tests/tailscale/**'
       - 'tests/tray/**'
