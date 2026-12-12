@@ -3,8 +3,10 @@ use easy_tailscale_core::{BackendState, Capability, Profile, Snapshot};
 use std::path::{Path, PathBuf};
 
 mod lifecycle;
+mod outgoing;
 mod receive;
 pub use lifecycle::{Completion, JobId, Operation, Phase, Progress, Slot, Work};
+pub use outgoing::{OutgoingProgress, SendProgressBinding};
 pub use receive::{Collision, ConfirmedReceive, ReceiveIntent};
 
 /// Returned by a future authoritative Taildrop target adapter, not the
@@ -215,6 +217,49 @@ mod tests {
             intent.confirm(&snapshot, &targets),
             Err(Rejection::CapabilityUnavailable)
         ));
+    }
+
+    #[test]
+    fn outgoing_events_require_matching_job_peer_and_operation() {
+        let (snapshot, targets) = fixture();
+        let make_send = || {
+            Operation::Send(
+                SendIntent::prepare(&snapshot, &targets, "peer-a", Path::new("/tmp/a"))
+                    .unwrap()
+                    .confirm(&snapshot, &targets)
+                    .unwrap(),
+            )
+        };
+        let mut slot = Slot::default();
+        let work = slot.begin(make_send()).unwrap();
+        let work = match work.bind_send_progress(String::new()) {
+            Ok(_) => panic!("empty transport identifier accepted"),
+            Err(work) => work,
+        };
+        let (_, binding) = work
+            .bind_send_progress("operation-a".into())
+            .ok()
+            .unwrap();
+        let event = |operation_id, peer_id, bytes| OutgoingProgress {
+            operation_id,
+            peer_id,
+            progress: Progress {
+                bytes,
+                total: Some(10),
+            },
+        };
+        assert!(!binding.report(&mut slot, event("operation-b", "peer-a", 5)));
+        assert!(!binding.report(&mut slot, event("operation-a", "peer-b", 5)));
+        assert!(binding.report(&mut slot, event("operation-a", "peer-a", 5)));
+        assert!(!binding.report(&mut slot, event("operation-a", "peer-a", 4)));
+        let id = slot.request_cancel().unwrap();
+        assert!(binding.report(&mut slot, event("operation-a", "peer-a", 10)));
+        assert_eq!(slot.phase(), Phase::CancelRequested(id));
+        assert!(slot.finish(id, Completion::Unconfirmed));
+        assert!(!binding.report(&mut slot, event("operation-a", "peer-a", 10)));
+        assert!(slot.begin(make_send()).is_some());
+        assert!(!binding.report(&mut slot, event("operation-a", "peer-a", 10)));
+        assert_eq!(slot.progress(), Progress::default());
     }
 
     #[test]
