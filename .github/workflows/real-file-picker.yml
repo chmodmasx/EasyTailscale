@@ -1,0 +1,45 @@
+name: Real KDE and GTK portal acceptance
+on:
+  push:
+    branches: ['development/real-portal-acceptance']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portal:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [kde, gtk]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install native portal and isolated compositor
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          sudo bash tests/ci/install-apt.sh dbus sway grim jq wtype fonts-dejavu-core xdg-desktop-portal "xdg-desktop-portal-$BACKEND" libgl1-mesa-dri
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Build exact Rust portal probe
+        run: |
+          set -euo pipefail
+          cargo +1.88.0 test --locked -p easy-tailscale-system-integration --features session-dbus --test real_file_picker --no-run --message-format=json >"$RUNNER_TEMP/real-picker-build.json"
+          mapfile -t probes < <(jq -r 'select(.reason=="compiler-artifact" and .target.name=="real_file_picker" and .profile.test and .executable!=null) | .executable' "$RUNNER_TEMP/real-picker-build.json")
+          test "${#probes[@]}" = 1
+          install -m755 "${probes[0]}" "$RUNNER_TEMP/real-picker-probe"
+      - name: Select synthetic file and folder and cancel actual chooser
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          bash -n tests/wayland/real-file-picker.sh
+          timeout --kill-after=5s 210s dbus-run-session -- bash tests/wayland/real-file-picker.sh "$BACKEND" "$RUNNER_TEMP/real-picker-probe" "$RUNNER_TEMP/real-picker"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: real-picker-${{ matrix.backend }}
+          path: ${{ runner.temp }}/real-picker/
+          if-no-files-found: warn
+          retention-days: 7

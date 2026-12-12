@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Actual desktop portal backends, disposable hosted runner and private bus.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+[[ "$(id -u)" != 0 && $# == 3 ]]
+backend="$1"
+binary="$(realpath "$2")"
+mkdir -p "$3"
+out="$(realpath "$3")"
+test -x "$binary"
+source "$(dirname "$0")/session.sh"
+client="" portal_pid="" backend_pid=""
+cleanup() {
+  for pid in "$client" "$portal_pid" "$backend_pid"; do
+    if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  done
+  stop_wayland
+}
+trap cleanup EXIT
+start_wayland "$out/sway.log"
+swaymsg output HEADLESS-1 mode 1280x800 >/dev/null
+export HOME="$runtime/home" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state"
+mkdir -p "$HOME/fixture-folder" "$XDG_CONFIG_HOME/xdg-desktop-portal" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME"
+printf 'synthetic data only\n' >"$HOME/fixture file.txt"
+export LC_ALL=C.UTF-8 QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland LIBGL_ALWAYS_SOFTWARE=1 GSETTINGS_BACKEND=memory
+case "$backend" in
+  kde)
+    export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
+    package=xdg-desktop-portal-kde
+    ;;
+  gtk)
+    export XDG_CURRENT_DESKTOP=GNOME
+    package=xdg-desktop-portal-gtk
+    ;;
+  *) exit 2 ;;
+esac
+# Explicit private config for the fixture, never the host desktop.
+printf '[preferred]\ndefault=%s\norg.freedesktop.impl.portal.FileChooser=%s\n' "$backend" "$backend" >"$XDG_CONFIG_HOME/xdg-desktop-portal/portals.conf"
+dbus-update-activation-environment HOME XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_SESSION_TYPE XDG_CURRENT_DESKTOP WAYLAND_DISPLAY QT_QPA_PLATFORM GDK_BACKEND LIBGL_ALWAYS_SOFTWARE GSETTINGS_BACKEND
+dpkg-query -W xdg-desktop-portal "$package" >"$out/versions.txt"
+backend_exe="$(dpkg -L "$package" | grep -E "/xdg-desktop-portal-$backend$" | while IFS= read -r p; do if [[ -f "$p" && -x "$p" ]]; then printf '%s\n' "$p"; fi; done)"
+portal_exe="$(dpkg -L xdg-desktop-portal | grep -E '/xdg-desktop-portal$' | while IFS= read -r p; do if [[ -f "$p" && -x "$p" ]]; then printf '%s\n' "$p"; fi; done)"
+test -x "$backend_exe" && test -x "$portal_exe"
+"$backend_exe" >"$out/backend.log" 2>&1 &
+backend_pid=$!
+owner="org.freedesktop.impl.portal.desktop.$backend"
+ready=false
+for _ in $(seq 1 100); do
+  kill -0 "$backend_pid"
+  if busctl --user --timeout=2s call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s "$owner" | grep -Fxq 'b true'; then ready=true; break; fi
+  sleep .2
+done
+[[ "$ready" == true ]]
+"$portal_exe" >"$out/portal.log" 2>&1 &
+portal_pid=$!
+ready=false
+for _ in $(seq 1 100); do
+  kill -0 "$portal_pid" "$backend_pid"
+  if busctl --user --timeout=2s get-property org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.FileChooser version 2>/dev/null | grep -Eq '^u [3-9][0-9]*$'; then ready=true; break; fi
+  sleep .2
+done
+[[ "$ready" == true ]]
+export EASYTAILSCALE_REAL_PICKER_FIXTURE=1
+"$binary" --ignored --exact native_file_and_folder_dialogs --nocapture >"$out/probe.log" 2>&1 &
+client=$!
+wait_dialog() {
+  local title="$1" name="$2"
+  for _ in $(seq 1 120); do
+    kill -0 "$client" "$backend_pid" "$portal_pid" || return 1
+    if swaymsg -t get_tree -r | jq -e --arg title "$title" 'any(.. | objects; .name? == $title and .shell? == "xdg_shell")' >/dev/null; then
+      swaymsg "[title=\"^$title$\"] focus" >/dev/null
+      swaymsg -t get_tree -r >"$out/$name-tree.json"
+      jq -e --arg title "$title" 'any(.. | objects; .name? == $title and .focused? == true)' "$out/$name-tree.json" >/dev/null
+      sleep .5
+      grim -o HEADLESS-1 "$out/$name.png"
+      test -s "$out/$name.png"
+      return 0
+    fi
+    sleep .2
+  done
+  echo "INFRA_INVALID: native portal dialog not observed: $name" >&2
+  return 1
+}
+wait_marker() {
+  local marker="$1"
+  for _ in $(seq 1 100); do
+    if grep -Fxq "REAL_PICKER: $marker" "$out/probe.log"; then return 0; fi
+    kill -0 "$client" || return 1
+    sleep .15
+  done
+  return 1
+}
+wait_dialog 'Select a file' file
+wtype -s 600 -M ctrl -k l -m ctrl -s 500 "$HOME/fixture file.txt" -s 400 -k Return -s 800
+wait_marker FILE_PASS
+wait_dialog 'Select a destination folder' directory
+wtype -s 600 -M ctrl -k l -m ctrl -s 500 "$HOME/fixture-folder" -s 400 -k Return -s 800
+# A folder chooser may navigate into the folder before accepting it.
+# Only send Return again while the exact original dialog remains focused.
+if ! grep -Fxq 'REAL_PICKER: DIRECTORY_PASS' "$out/probe.log"; then
+  if swaymsg -t get_tree -r | jq -e 'any(.. | objects; .name? == "Select a destination folder" and .focused? == true)' >/dev/null; then
+    wtype -s 600 -k Return -s 600
+  fi
+fi
+wait_marker DIRECTORY_PASS
+wait_dialog 'Select a file' cancellation
+wtype -s 600 -k Escape -s 800
+wait "$client"
+client=""
+grep -Fx 'REAL_PICKER: FILE_PASS' "$out/probe.log"
+grep -Fx 'REAL_PICKER: DIRECTORY_PASS' "$out/probe.log"
+grep -Fx 'REAL_PICKER: CANCEL_PASS' "$out/probe.log"
+echo "Actual $backend portal: local file, directory, cancellation via native Wayland dialog: PASS"
