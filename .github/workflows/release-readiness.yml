@@ -1,7 +1,7 @@
 name: Internal distribution readiness
 on:
   push:
-    branches: ['development/release-readiness']
+    branches: ['development/release-readiness', 'development/integration-candidate']
   workflow_dispatch:
 permissions:
   contents: read

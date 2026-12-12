@@ -19,3 +19,5 @@ New pure lifecycle slot consumes confirmed intents, serializes one operation, su
 An isolated native Iced example exercises synthetic send/receive review and confirmation using the domain types; it never touches the filesystem or daemon. It is not the shipping transfer UI. The example is opt-in, independent of the ordinary desktop and built with the existing Wayland-only Iced graph.
 
 The preview composes the tested lifecycle Slot with synthetic manual worker completions. While running/cancelling, selection and review are disabled; cancellation does not release the slot. Completion buttons are fixture-only and never report an actual file transfer. No production transport or automatic retry.
+
+The combined preview now uses native file/folder selection instead of fixed paths, invalidates review before each chooser request, and rejects stale picker results. Only synthetic recipient and simulated transfer events are permitted; a selection never opens or reads a file. Explicit real-dialog validation remains separate.

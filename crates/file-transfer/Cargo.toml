@@ -11,7 +11,7 @@ easy-tailscale-system-integration = { path = "../system-integration", optional =
 
 [features]
 default = []
-transfer-preview = ["dep:iced"]
+transfer-preview = ["dep:iced", "dep:easy-tailscale-system-integration"]
 file-picker-preview = ["dep:iced", "dep:easy-tailscale-system-integration"]
 
 [[example]]

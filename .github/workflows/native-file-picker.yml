@@ -1,7 +1,7 @@
 name: Native file and folder picker
 on:
   push:
-    branches: ['development/native-file-picker']
+    branches: ['development/native-file-picker', 'development/integration-candidate']
   workflow_dispatch:
 permissions:
   contents: read

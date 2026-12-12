@@ -1,4 +1,4 @@
-//! Synthetic UI candidate; never reads files, calls a daemon or sends bytes.
+//! Native selection with synthetic transfer review; never opens files or calls a daemon.
 use easy_tailscale_core::{
     Availability, BackendState, Capability, Health, Observation, Peer, PeerPresence, Profile,
     Snapshot,
@@ -8,12 +8,23 @@ use easy_tailscale_file_transfer::{
     Targets,
 };
 use iced::widget::{button, column, container, progress_bar, row, text};
-use iced::{Element, Fill, Theme};
-use std::path::Path;
+use easy_tailscale_system_integration::file_picker::{Kind, Selection, choose};
+use iced::{Element, Fill, Task, Theme};
+use std::{fmt, path::PathBuf, sync::Arc};
+
+#[derive(Clone)]
+struct PickerResult(Arc<Selection>);
+
+impl fmt::Debug for PickerResult {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RedactedPickerResult")
+    }
+}
 
 #[derive(Clone, Debug)]
 enum Message {
-    SelectFile,
+    Choose(Kind),
+    Picked(u64, PickerResult),
     SelectPeer,
     ReviewSend,
     ConfirmSend,
@@ -28,7 +39,10 @@ enum Message {
 
 #[derive(Default)]
 struct Preview {
-    file_selected: bool,
+    file: Option<PathBuf>,
+    directory: Option<PathBuf>,
+    picker_generation: u64,
+    picker_pending: Option<(u64, Kind)>,
     peer_selected: bool,
     collision: Collision,
     send: Option<SendIntent>,
@@ -88,7 +102,10 @@ impl Preview {
         }
     }
 
-    fn update(&mut self, message: Message) {
+    fn update(&mut self, message: Message) -> Task<Message> {
+        if self.picker_pending.is_some() && !matches!(message, Message::Picked(..)) {
+            return Task::none();
+        }
         if self.busy()
             && !matches!(
                 message,
@@ -97,27 +114,59 @@ impl Preview {
                     | Message::WorkerProgress(..)
             )
         {
-            return;
+            return Task::none();
         }
         let (snapshot, targets) = fixture();
         match message {
-            Message::SelectFile => {
+            Message::Choose(kind) => {
+                let Some(id) = self.picker_generation.checked_add(1) else {
+                    return Task::none();
+                };
+                self.picker_generation = id;
+                self.picker_pending = Some((id, kind));
                 self.clear_review();
-                self.file_selected = true;
+                match kind {
+                    Kind::File => self.file = None,
+                    Kind::Directory => self.directory = None,
+                }
+                self.status = "Waiting for the native chooser…";
+                return Task::perform(
+                    async move { PickerResult(Arc::new(choose(kind).await)) },
+                    move |result| Message::Picked(id, result),
+                );
+            }
+            Message::Picked(id, result) => {
+                let Some((active, kind)) = self.picker_pending else {
+                    return Task::none();
+                };
+                if id != active {
+                    return Task::none();
+                }
+                self.picker_pending = None;
+                self.status = match result.0.as_ref() {
+                    Selection::Selected(path) => {
+                        match kind {
+                            Kind::File => self.file = Some(path.clone()),
+                            Kind::Directory => self.directory = Some(path.clone()),
+                        }
+                        "Selection recorded. No file I/O."
+                    }
+                    Selection::Cancelled => "Selection cancelled.",
+                    Selection::Unavailable => "Native chooser unavailable.",
+                    Selection::Invalid => "Invalid selection rejected.",
+                    Selection::Unconfirmed => "Selection could not be confirmed.",
+                };
             }
             Message::SelectPeer => {
                 self.clear_review();
                 self.peer_selected = true;
             }
-            Message::ReviewSend if self.file_selected && self.peer_selected => {
+            Message::ReviewSend if self.file.is_some() && self.peer_selected => {
                 self.clear_review();
-                self.send = SendIntent::prepare(
-                    &snapshot,
-                    &targets,
-                    "fixture-laptop",
-                    Path::new("/synthetic/fixture.txt"),
-                )
-                .ok();
+                if let Some(file) = self.file.as_deref() {
+                    self.send =
+                        SendIntent::prepare(&snapshot, &targets, "fixture-laptop", file).ok();
+                }
             }
             Message::ConfirmSend => {
                 if let Some(intent) = self.send.take() {
@@ -133,13 +182,15 @@ impl Preview {
             }
             Message::ReviewReceive => {
                 self.clear_review();
-                self.receive = ReceiveIntent::prepare(
-                    &snapshot,
-                    Capability::Available,
-                    Path::new("/synthetic/inbox"),
-                    self.collision,
-                )
-                .ok();
+                if let Some(directory) = self.directory.as_deref() {
+                    self.receive = ReceiveIntent::prepare(
+                        &snapshot,
+                        Capability::Available,
+                        directory,
+                        self.collision,
+                    )
+                    .ok();
+                }
             }
             Message::ConfirmReceive => {
                 if let Some(intent) = self.receive.take() {
@@ -176,19 +227,16 @@ impl Preview {
                 }
             }
         }
+        Task::none()
     }
 
     fn view(&self) -> Element<'_, Message> {
-        let idle = !self.busy();
-        let send_ready = idle && self.file_selected && self.peer_selected;
+        let idle = !self.busy() && self.picker_pending.is_none();
+        let send_ready = idle && self.file.is_some() && self.peer_selected;
         let send = column![
             text("Send a file").size(22),
-            button(if self.file_selected {
-                "Selected: fixture.txt"
-            } else {
-                "Select example file"
-            })
-            .on_press_maybe(idle.then_some(Message::SelectFile)),
+            button("Choose local file").on_press_maybe(idle.then_some(Message::Choose(Kind::File))),
+            text(if self.file.is_some() { "File selected" } else { "No file selected" }),
             button(if self.peer_selected {
                 "Selected: Example laptop"
             } else {
@@ -200,7 +248,9 @@ impl Preview {
         .spacing(12);
         let receive = column![
             text("Receive files").size(22),
-            text("Example destination: /synthetic/inbox"),
+            button("Choose destination folder")
+                .on_press_maybe(idle.then_some(Message::Choose(Kind::Directory))),
+            text(if self.directory.is_some() { "Folder selected" } else { "No folder selected" }),
             text(if self.collision == Collision::Skip {
                 "Selected: Skip existing (default)"
             } else {
@@ -213,7 +263,7 @@ impl Preview {
                     .on_press_maybe(idle.then_some(Message::SetCollision(Collision::Rename))),
             ]
             .spacing(8),
-            button("Review receive").on_press_maybe(idle.then_some(Message::ReviewReceive)),
+            button("Review receive").on_press_maybe((idle && self.directory.is_some()).then_some(Message::ReviewReceive)),
         ]
         .spacing(12);
         let review = if let Phase::Running(id) | Phase::CancelRequested(id) = self.slot.phase() {
@@ -262,7 +312,7 @@ impl Preview {
             ]
         } else if self.send.is_some() {
             column![
-                text("Confirm example file and recipient"),
+                text("Confirm selected local file and synthetic recipient"),
                 row![
                     button("Confirm preview send").on_press(Message::ConfirmSend),
                     button("Cancel").on_press(Message::Cancel),
@@ -271,7 +321,7 @@ impl Preview {
             ]
         } else if self.receive.is_some() {
             column![
-                text("Confirm example destination and collision policy"),
+                text("Confirm selected local folder and collision policy"),
                 row![
                     button("Confirm preview receive").on_press(Message::ConfirmReceive),
                     button("Cancel").on_press(Message::Cancel),
@@ -284,7 +334,7 @@ impl Preview {
         container(
             column![
                 text("EasyTailscale · Transfers").size(28),
-                text("Synthetic preview — sending and receiving are disabled."),
+                text("Native selection · synthetic preview — sending and receiving are disabled."),
                 row![send.width(Fill), receive.width(Fill)].spacing(28),
                 review.spacing(12),
             ]
@@ -309,58 +359,65 @@ fn main() -> iced::Result {
 mod tests {
     use super::*;
 
+    fn fixture_preview() -> Preview {
+        Preview {
+            directory: Some(PathBuf::from("/synthetic/inbox")),
+            ..Preview::default()
+        }
+    }
+
     #[test]
     fn send_requires_both_selections_and_consumes_review() {
-        let mut preview = Preview::default();
-        preview.update(Message::ConfirmSend);
+        let mut preview = fixture_preview();
+        let _ = preview.update(Message::ConfirmSend);
         assert_eq!(preview.status, "");
-        preview.update(Message::ReviewSend);
+        let _ = preview.update(Message::ReviewSend);
         assert!(preview.send.is_none());
-        preview.update(Message::SelectFile);
-        preview.update(Message::SelectPeer);
-        preview.update(Message::ReviewSend);
+        preview.file = Some(PathBuf::from("/synthetic/fixture.txt"));
+        let _ = preview.update(Message::SelectPeer);
+        let _ = preview.update(Message::ReviewSend);
         assert!(preview.send.is_some());
-        preview.update(Message::ConfirmSend);
+        let _ = preview.update(Message::ConfirmSend);
         assert!(preview.send.is_none());
         let Phase::Running(id) = preview.slot.phase() else {
             panic!("expected running preview");
         };
-        preview.update(Message::WorkerFinished(id, Completion::Accepted));
+        let _ = preview.update(Message::WorkerFinished(id, Completion::Accepted));
         assert!(preview.status.contains("no file was sent or received"));
     }
 
     #[test]
     fn cancellation_waits_for_matching_completion_and_blocks_new_review() {
-        let mut preview = Preview::default();
-        preview.update(Message::ReviewReceive);
-        preview.update(Message::ConfirmReceive);
+        let mut preview = fixture_preview();
+        let _ = preview.update(Message::ReviewReceive);
+        let _ = preview.update(Message::ConfirmReceive);
         let Phase::Running(first) = preview.slot.phase() else {
             panic!("expected running preview");
         };
-        preview.update(Message::CancelOperation);
+        let _ = preview.update(Message::CancelOperation);
         assert_eq!(preview.slot.phase(), Phase::CancelRequested(first));
-        preview.update(Message::ReviewReceive);
+        let _ = preview.update(Message::ReviewReceive);
         assert!(preview.receive.is_none());
-        preview.update(Message::WorkerFinished(first, Completion::Unconfirmed));
+        let _ = preview.update(Message::WorkerFinished(first, Completion::Unconfirmed));
         assert!(preview.status.contains("uncertain result"));
-        preview.update(Message::ReviewReceive);
-        preview.update(Message::ConfirmReceive);
+        let _ = preview.update(Message::ReviewReceive);
+        let _ = preview.update(Message::ConfirmReceive);
         let Phase::Running(second) = preview.slot.phase() else {
             panic!("expected another running preview");
         };
-        preview.update(Message::WorkerFinished(first, Completion::Accepted));
+        let _ = preview.update(Message::WorkerFinished(first, Completion::Accepted));
         assert_eq!(preview.slot.phase(), Phase::Running(second));
     }
 
     #[test]
     fn progress_does_not_complete_or_release_the_preview() {
-        let mut preview = Preview::default();
-        preview.update(Message::ReviewReceive);
-        preview.update(Message::ConfirmReceive);
+        let mut preview = fixture_preview();
+        let _ = preview.update(Message::ReviewReceive);
+        let _ = preview.update(Message::ConfirmReceive);
         let Phase::Running(id) = preview.slot.phase() else {
             panic!("expected running preview");
         };
-        preview.update(Message::WorkerProgress(
+        let _ = preview.update(Message::WorkerProgress(
             id,
             Progress {
                 bytes: 100,
@@ -368,23 +425,36 @@ mod tests {
             },
         ));
         assert!(preview.busy());
-        preview.update(Message::CancelOperation);
+        let _ = preview.update(Message::CancelOperation);
         assert_eq!(preview.slot.phase(), Phase::CancelRequested(id));
-        preview.update(Message::WorkerFinished(id, Completion::Unconfirmed));
+        let _ = preview.update(Message::WorkerFinished(id, Completion::Unconfirmed));
         assert!(!preview.busy());
     }
 
     #[test]
+    fn stale_picker_result_cannot_replace_current_selection() {
+        let mut preview = fixture_preview();
+        preview.picker_pending = Some((2, Kind::File));
+        let result = PickerResult(Arc::new(Selection::Selected(PathBuf::from("/synthetic/file"))));
+        let _ = preview.update(Message::Picked(1, result.clone()));
+        assert!(preview.file.is_none());
+        assert_eq!(preview.picker_pending, Some((2, Kind::File)));
+        let _ = preview.update(Message::Picked(2, result));
+        assert!(preview.file.is_some());
+        assert!(preview.picker_pending.is_none());
+    }
+
+    #[test]
     fn changing_collision_invalidates_review_and_cancel_clears_it() {
-        let mut preview = Preview::default();
+        let mut preview = fixture_preview();
         assert_eq!(preview.collision, Collision::Skip);
-        preview.update(Message::ReviewReceive);
+        let _ = preview.update(Message::ReviewReceive);
         assert!(preview.receive.is_some());
-        preview.update(Message::SetCollision(Collision::Rename));
+        let _ = preview.update(Message::SetCollision(Collision::Rename));
         assert!(preview.receive.is_none());
-        preview.update(Message::ReviewReceive);
-        preview.update(Message::Cancel);
-        preview.update(Message::ConfirmReceive);
+        let _ = preview.update(Message::ReviewReceive);
+        let _ = preview.update(Message::Cancel);
+        let _ = preview.update(Message::ConfirmReceive);
         assert_eq!(preview.status, "");
     }
 }

@@ -26,3 +26,7 @@ production progress/cancel, complete keyboard accessibility, enrolled OS
 reboot and recovery remain separate acceptance items.
 
 Do not merge to main before evidence review.
+
+## Second integration candidate
+
+Combine previously passing picker (3449dc0), progress (a7c361f) and internal icon/package (39b0a82). The transfer preview uses the real portal selection result and keeps selected paths local; review and progress remain synthetic. Enrolled OS reboot passed private run 49013273678 (artifact 16632823271) with the same synthetic identity and TSMP peer connectivity. Full accessibility deferred by owner; preserve validated sidebar keyboard regression. Release remains unauthorized; no license assumed and production transport remains fail-closed pending supported profile binding.
