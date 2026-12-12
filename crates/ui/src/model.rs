@@ -132,9 +132,7 @@ impl Demo {
 
     pub fn can_event_read(&self) -> bool {
         match self.page {
-            Page::Devices | Page::Diagnostics => {
-                self.can_begin_read() && !self.action.confirming()
-            }
+            Page::Devices | Page::Diagnostics => self.can_begin_read() && !self.action.confirming(),
             Page::Enrollment => {
                 !self.preview
                     && !self.reading

@@ -66,7 +66,11 @@ pub fn diagnostic_summary(report: Option<&StatusReport>) -> Summary {
             BackendState::Unknown,
             Health::Unknown,
         ),
-        None => (Availability::Unknown, BackendState::Unknown, Health::Unknown),
+        None => (
+            Availability::Unknown,
+            BackendState::Unknown,
+            Health::Unknown,
+        ),
     };
     Summary::from_observation(availability, state, health, Capability::Unknown)
 }

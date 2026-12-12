@@ -98,7 +98,10 @@ impl State {
 
     fn can_hide(&self) -> bool {
         self.close_to_tray
-            && matches!(self.demo.page, model::Page::Devices | model::Page::Diagnostics)
+            && matches!(
+                self.demo.page,
+                model::Page::Devices | model::Page::Diagnostics
+            )
             && !self.demo.action.busy()
             && !self.demo.action.confirming()
             && !self.demo.pending.busy()

@@ -193,7 +193,7 @@ impl CliStatus {
 
 /// Read-only candidates from a single released status response. They are
 /// neither authorization to send nor a persistent Profile/Targets catalog.
-/// Status enum values are pinned to the verified v1.106.4 wire contract.
+/// Status enum values are pinned to the reviewed v1.104.7/v1.106.4 wire contracts.
 pub fn decode_taildrop_candidates(
     bytes: &[u8],
     observed_at: u64,
@@ -232,13 +232,20 @@ impl CliStatus {
     /// permission change, target address, or production send operation.
     pub fn taildrop_candidates(&self) -> Result<Option<Vec<ObservedDevice>>, BackendError> {
         let versions = self.versions()?;
-        let supported = crate::Release {
-            major: 1,
-            minor: 106,
-            patch: 4,
-        };
-        if versions.client != supported
-            || versions.daemon != Some(supported)
+        let supported = matches!(
+            versions.client,
+            crate::Release {
+                major: 1,
+                minor: 104,
+                patch: 7,
+            } | crate::Release {
+                major: 1,
+                minor: 106,
+                patch: 4,
+            }
+        );
+        if !supported
+            || versions.same_release() != Some(true)
             || versions.client_development
             || versions.client_unstable
         {

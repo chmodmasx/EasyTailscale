@@ -183,7 +183,10 @@ fn update(
     }
     let leaving_authorization = !state.preview
         && state.page == model::Page::Enrollment
-        && matches!(message, Message::Navigate(model::Page::Devices | model::Page::Diagnostics));
+        && matches!(
+            message,
+            Message::Navigate(model::Page::Devices | model::Page::Diagnostics)
+        );
     let pending_finished = !state.preview
         && state.page == model::Page::Devices
         && matches!(
