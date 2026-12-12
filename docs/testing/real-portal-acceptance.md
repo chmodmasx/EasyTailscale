@@ -10,3 +10,5 @@ physical host input or production data. Screenshot artifacts retained.
 Pending CI; the preceding mock D-Bus and Iced tests passed independently.
 
 Initial run 49034977239: GTK opened an actual focused xdg_shell file dialog (artifact 16642651834); the automated path selection did not complete. KDE backend aborted with missing Qt shell integration (artifact 16643000583). Add the explicit Qt Wayland package for KDE, PipeWire runtime config, private FUSE mount cleanup, longer input sequencing and intermediate screenshots. No product portal code changed; both backends remain pending real selection/cancellation acceptance.
+
+Run 49035546990 opened both native dialogs but failed selection. Screenshots show GTK leaving the full path in its location entry and KDE navigating to the synthetic Home with neither file selected nor Open enabled. The next test uses guarded native pointer clicks on the fixed 1280x800 isolated compositor and keeps screenshots. Folder layout still requires CI validation. Exact path and cancellation assertions remain unchanged; no production adapter changes or additional privileges.

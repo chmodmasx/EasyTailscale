@@ -21,7 +21,7 @@ jobs:
         env:
           BACKEND: ${{ matrix.backend }}
         run: |
-          packages=(dbus sway grim jq wtype fonts-dejavu-core xdg-desktop-portal "xdg-desktop-portal-$BACKEND" libgl1-mesa-dri fuse3 pipewire)
+          packages=(dbus sway grim jq wtype fonts-dejavu-core xdg-desktop-portal "xdg-desktop-portal-$BACKEND" libgl1-mesa-dri fuse3 pipewire libwayland-dev pkg-config build-essential)
           if [[ "$BACKEND" == kde ]]; then packages+=(qt6-wayland); fi
           sudo bash tests/ci/install-apt.sh "${packages[@]}"
       - run: rustup toolchain install 1.88.0 --profile minimal
@@ -32,9 +32,14 @@ jobs:
           mapfile -t probes < <(jq -r 'select(.reason=="compiler-artifact" and .target.name=="real_file_picker" and .profile.test and .executable!=null) | .executable' "$RUNNER_TEMP/real-picker-build.json")
           test "${#probes[@]}" = 1
           install -m755 "${probes[0]}" "$RUNNER_TEMP/real-picker-probe"
+      - name: Build pinned test-only virtual pointer
+        run: |
+          cargo +1.88.0 fetch --locked
+          bash tests/wayland/build-pointer.sh "$RUNNER_TEMP/real-picker-pointer"
       - name: Select synthetic file and folder and cancel actual chooser
         env:
           BACKEND: ${{ matrix.backend }}
+          EASYTAILSCALE_TEST_POINTER: ${{ runner.temp }}/real-picker-pointer
         run: |
           bash -n tests/wayland/real-file-picker.sh
           timeout --kill-after=5s 210s dbus-run-session -- bash tests/wayland/real-file-picker.sh "$BACKEND" "$RUNNER_TEMP/real-picker-probe" "$RUNNER_TEMP/real-picker"

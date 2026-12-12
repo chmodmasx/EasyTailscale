@@ -21,6 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT
 start_wayland "$out/sway.log"
+start_pointer "$EASYTAILSCALE_TEST_POINTER"
 swaymsg output HEADLESS-1 mode 1280x800 >/dev/null
 export HOME="$runtime/home" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state"
 mkdir -p "$HOME/fixture-folder" "$XDG_CONFIG_HOME/xdg-desktop-portal" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME"
@@ -95,29 +96,50 @@ wait_marker() {
   swaymsg -t get_tree -r >"$out/marker-$marker-timeout-tree.json" || true
   return 1
 }
+focused_dialog() {
+  swaymsg -t get_tree -r | jq -e --arg title "$1" '
+    any(.. | objects; .name? == $title and .focused? == true and .shell? == "xdg_shell" and
+      .rect == {"x":0,"y":0,"width":1280,"height":800})' >/dev/null
+}
+click_dialog() {
+  local title="$1" x="$2" y="$3"
+  focused_dialog "$title"
+  swaymsg "seat seat0 cursor set $x $y" | jq -e 'all(.[]; .success == true)' >/dev/null
+  swaymsg 'seat seat0 cursor press button1' | jq -e 'all(.[]; .success == true)' >/dev/null
+  swaymsg 'seat seat0 cursor release button1' | jq -e 'all(.[]; .success == true)' >/dev/null
+  sleep .4
+}
 enter_path() {
-  local path="$1" label="$2"
-  # Keep a single virtual keyboard alive across focus, the location-entry
-  # transition, text entry and Return. Retain both intermediate screens.
-  wtype -s 1200 -M ctrl -k l -m ctrl -s 1800 "$path" -s 1800 -k Return -s 1500 >"$out/$label-input.log" 2>&1 &
-  local input_pid=$!
-  sleep 3.8
-  grim -o HEADLESS-1 "$out/$label-location.png" || true
-  wait "$input_pid"
+  local title="$1" path="$2" label="$3"
+  focused_dialog "$title"
+  wtype -s 400 -M ctrl -k l -m ctrl -s 600 "$path" -s 600
+  grim -o HEADLESS-1 "$out/$label-location.png"
+  if [[ "$backend" == gtk ]]; then
+    # GTK's captured location entry contained the full path, but Return
+    # did not accept it. Use the visible Select button instead.
+    click_dialog "$title" 1232 23
+  else
+    # KDE Return navigates, rather than selecting the filename.
+    wtype -k Return -s 800
+    if focused_dialog "$title"; then
+      grim -o HEADLESS-1 "$out/$label-navigated.png"
+      if [[ "$label" == file ]]; then
+        # The captured synthetic Home has the directory on the first
+        # row and the file on the second. Select the file explicitly.
+        click_dialog "$title" 220 104
+      fi
+      if focused_dialog "$title"; then
+        click_dialog "$title" 1145 780
+      fi
+    fi
+  fi
   grim -o HEADLESS-1 "$out/$label-after-input.png" || true
 }
 wait_dialog 'Select a file' file
-enter_path "$HOME/fixture file.txt" file
+enter_path 'Select a file' "$HOME/fixture file.txt" file
 wait_marker FILE_PASS
 wait_dialog 'Select a destination folder' directory
-enter_path "$HOME/fixture-folder" directory
-# A folder chooser may navigate into the folder before accepting it.
-# Only send Return again while the exact original dialog remains focused.
-if ! grep -Fxq 'REAL_PICKER: DIRECTORY_PASS' "$out/probe.log"; then
-  if swaymsg -t get_tree -r | jq -e 'any(.. | objects; .name? == "Select a destination folder" and .focused? == true)' >/dev/null; then
-    wtype -s 600 -k Return -s 600
-  fi
-fi
+enter_path 'Select a destination folder' "$HOME/fixture-folder" directory
 wait_marker DIRECTORY_PASS
 wait_dialog 'Select a file' cancellation
 wtype -s 600 -k Escape -s 800
