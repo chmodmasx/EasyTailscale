@@ -1,0 +1,33 @@
+name: M5 isolated domain gates
+on:
+  push:
+    branches: ['development/m5-transfer']
+    paths:
+      - 'crates/file-transfer/**'
+      - 'crates/diagnostics/**'
+      - 'crates/core/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/m5-domain.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  domain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [easy-tailscale-file-transfer, easy-tailscale-diagnostics]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - name: Format
+        run: cargo +1.88.0 fmt --all -- --check
+      - name: Lint
+        run: cargo +1.88.0 clippy --locked -p ${{ matrix.crate }} --all-targets -- -D warnings
+      - name: Test
+        run: cargo +1.88.0 test --locked -p ${{ matrix.crate }}

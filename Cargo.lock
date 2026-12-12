@@ -683,10 +683,16 @@ dependencies = [
 [[package]]
 name = "easy-tailscale-diagnostics"
 version = "0.1.0-alpha.0"
+dependencies = [
+ "easy-tailscale-core",
+]
 
 [[package]]
 name = "easy-tailscale-file-transfer"
 version = "0.1.0-alpha.0"
+dependencies = [
+ "easy-tailscale-core",
+]
 
 [[package]]
 name = "easy-tailscale-network"
