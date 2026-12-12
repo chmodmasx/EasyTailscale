@@ -20,7 +20,7 @@ export XDG_RUNTIME_DIR="$runtime"
 export HOME="$runtime/home" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state"
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME"
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET SWAYSOCK QT_QPA_PLATFORM
-export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true LIBGL_ALWAYS_SOFTWARE=1
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_MENU_PREFIX=plasma- LIBGL_ALWAYS_SOFTWARE=1
 export WAYLAND_DISPLAY=easy-plasma
 client=""
 compositor=""
@@ -46,6 +46,14 @@ done
 # plasmashell constructs a Qt GUI application even for --version.
 # Select the Wayland client platform only after KWin provides its socket.
 export QT_QPA_PLATFORM=wayland
+# dbus-run-session predates the isolated HOME/display exports. Update only
+# its activation environment, never the runner systemd user manager.
+dbus-update-activation-environment HOME XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_SESSION_TYPE XDG_CURRENT_DESKTOP KDE_FULL_SESSION KDE_SESSION_VERSION XDG_MENU_PREFIX WAYLAND_DISPLAY QT_QPA_PLATFORM LIBGL_ALWAYS_SOFTWARE
+# Require the real ActivityManager before Plasma loads its desktop. This
+# also separates activation failures from tray/notification assertions.
+busctl --user --timeout=15s call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus StartServiceByName su org.kde.ActivityManager 0 >"$out/activity-start.txt"
+busctl --user --timeout=3s call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.kde.ActivityManager | tee "$out/activity-owner.txt" | grep -Fxq "b true"
+echo "Actual Plasma ActivityManager ready: PASS"
 plasmashell --version >"$out/plasma-version.txt"
 grep -Eq '6\.[0-9]+' "$out/plasma-version.txt"
 kded6 >"$out/kded.log" 2>&1 &
@@ -60,7 +68,12 @@ for _ in $(seq 1 100); do
   if busctl --user --timeout=2s get-property "$watcher" "$watcher_path" "$watcher" IsStatusNotifierHostRegistered 2>/dev/null | grep -Fxq 'b true'; then host_ready=true; break; fi
   sleep .5
 done
-[[ "$host_ready" == true ]] || { echo 'INFRA_INVALID: Plasma SNI host not ready' >&2; exit 1; }
+[[ "$host_ready" == true ]] || {
+  echo "INFRA_INVALID: Plasma SNI host not ready" >&2
+  busctl --user --timeout=3s list >"$out/session-services.txt" 2>&1 || true
+  tail -n 40 "$out/plasmashell.log" "$out/kded.log" >&2
+  exit 1
+}
 busctl --user --timeout=3s call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications GetServerInformation >"$out/notification-server.txt"
 echo 'Actual Plasma SNI host and notification server available: PASS'
 mkdir -p "$XDG_CONFIG_HOME/easy-tailscale"

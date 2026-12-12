@@ -100,3 +100,17 @@ Wayland socket did not yet exist (job 150405895192, exit 134, artifact
 16586671196). Move that invocation after KWin readiness and scope the
 Qt client platform to the clients, not the virtual compositor. No product
 changes or weakened assertions. Real Plasma integration remains pending.
+
+### Plasma session activation follow-up
+
+Run 48905870104: the 24.04 job passed; 26.04 again passed build,
+installation, QR and private-bus lifecycle. KWin and plasmashell 6.6.7
+started, but the shell aborted desktop loading because ActivityManager
+failed to initialize its Qt platform (artifact 16585243433). The private
+session bus was created before the fixture exported its isolated runtime
+and display; activated services likely inherited stale values. Update
+only the private bus activation environment after KWin readiness, set
+standard Plasma session/menu variables, explicitly require the genuine
+ActivityManager name owner before loading Plasma, and retain bounded
+failure diagnostics. No systemd user-manager environment changes or
+product changes. Pending CI.
