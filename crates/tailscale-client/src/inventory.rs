@@ -64,6 +64,8 @@ struct DeviceDto {
     in_network_map: bool,
     #[serde(default)]
     sharee_node: bool,
+    #[serde(default)]
+    taildrop_target: Option<serde_json::Value>,
 }
 
 struct PeerMap(Vec<DeviceDto>);
@@ -186,5 +188,64 @@ impl CliStatus {
     /// Convenience for callers that only need the inventory.
     pub fn inventory(&self) -> Result<Option<ObservedNetwork>, BackendError> {
         self.observe()?.inventory
+    }
+}
+
+/// Read-only candidates from a single released status response. They are
+/// neither authorization to send nor a persistent Profile/Targets catalog.
+/// Status enum values are pinned to the verified v1.106.4 wire contract.
+pub fn decode_taildrop_candidates(
+    bytes: &[u8],
+    observed_at: u64,
+) -> Result<Option<Vec<ObservedDevice>>, BackendError> {
+    let Some(network) = decode_inventory(bytes, observed_at)? else {
+        return Ok(None);
+    };
+    let dto: NetworkDto =
+        serde_json::from_slice(bytes).map_err(|_| BackendError::MalformedResponse)?;
+    let eligible: BTreeSet<_> = dto
+        .peer
+        .into_iter()
+        .flat_map(|map| map.0)
+        .filter(|peer| peer.in_network_map && !peer.sharee_node)
+        .filter(|peer| matches!(peer.taildrop_target.as_ref().and_then(serde_json::Value::as_u64), Some(1 | 5)))
+        .filter_map(|peer| peer.id)
+        .collect();
+    Ok(Some(
+        network
+            .peers
+            .into_iter()
+            .filter(|peer| eligible.contains(&peer.id))
+            .collect(),
+    ))
+}
+
+impl CliStatus {
+    /// Experimental read-only release-specific gate. No automatic upgrade,
+    /// permission change, target address, or production send operation.
+    pub fn taildrop_candidates(&self) -> Result<Option<Vec<ObservedDevice>>, BackendError> {
+        let versions = self.versions()?;
+        let supported = crate::Release {
+            major: 1,
+            minor: 106,
+            patch: 4,
+        };
+        if versions.client != supported
+            || versions.daemon != Some(supported)
+            || versions.client_development
+            || versions.client_unstable
+        {
+            return Err(BackendError::Unsupported);
+        }
+        let bytes = crate::command::read_cli(
+            &["status", "--json", "--peers=true"],
+            std::time::Duration::from_secs(5),
+            LIMIT,
+        )?;
+        let observed_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| BackendError::Unknown)?
+            .as_secs();
+        decode_taildrop_candidates(&bytes, observed_at)
     }
 }

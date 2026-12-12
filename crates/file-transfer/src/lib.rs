@@ -2,6 +2,9 @@
 use easy_tailscale_core::{BackendState, Capability, Profile, Snapshot};
 use std::path::{Path, PathBuf};
 
+mod receive;
+pub use receive::{Collision, ConfirmedReceive, ReceiveIntent};
+
 /// Returned by a future authoritative Taildrop target adapter, not the
 /// ordinary peer list. Never infer eligibility from presence alone.
 pub struct Targets {

@@ -8,7 +8,7 @@ desktop_mode="${2:-}"
 benchmark_order="${3:-abba}"
 case "$benchmark_order" in abba|baab) ;; *) exit 2 ;; esac
 if [[ "$desktop_mode" != desktop-benchmark && "$benchmark_order" != abba ]]; then exit 2; fi
-case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-ipn-startup|desktop-ipn-repeat|desktop-benchmark|desktop-notifications) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-ipn-startup|desktop-ipn-repeat|desktop-benchmark|desktop-notifications|taildrop) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -41,6 +41,13 @@ install -m 0644 tests/tailscale/service-traffic.sh "$work/service-traffic.sh"
 install -m 0644 tests/tailscale/stopped-persistence.sh "$work/stopped-persistence.sh"
 install -m 0644 tests/tailscale/approval.sh "$work/approval.sh"
 install -m 0644 tests/tailscale/ipn-watch.sh "$work/ipn-watch.sh"
+if [[ "$desktop_mode" == taildrop ]]; then
+  cargo +1.88.0 test --locked -p easy-tailscale-tailscale-client --features cli --test taildrop --no-run --message-format=json > "$work/taildrop-build.json"
+  taildrop_test="$(python3 -c 'import json,sys; print(next(x["executable"] for x in map(json.loads,sys.stdin) if x.get("reason")=="compiler-artifact" and x.get("target",{}).get("name")=="taildrop" and x.get("executable")))' < "$work/taildrop-build.json")"
+  install -m 0755 "$taildrop_test" "$work/taildrop-tests"
+  install -m 0644 tests/tailscale/taildrop.sh "$work/taildrop.sh"
+  extra_mounts+=(--mount "type=bind,src=$work/taildrop-tests,dst=/usr/local/bin/taildrop-tests,readonly" --mount "type=bind,src=$work/taildrop.sh,dst=/usr/local/bin/taildrop.sh,readonly")
+fi
 docker pull "$upstream"
 docker pull "$runtime"
 if [[ "$desktop_mode" == desktop || "$desktop_mode" == desktop-initial || "$desktop_mode" == desktop-ipn || "$desktop_mode" == desktop-ipn-recovery || "$desktop_mode" == desktop-ipn-startup || "$desktop_mode" == desktop-ipn-repeat || "$desktop_mode" == desktop-benchmark || "$desktop_mode" == desktop-notifications ]]; then
@@ -292,6 +299,11 @@ timeout "$fixture_timeout" docker run --rm --network none --cap-drop ALL \
         if [[ "$EASY_FIXTURE_MODE" == stopped-persistence ]]; then
           source /usr/local/bin/stopped-persistence.sh
           stopped_persistence_gate
+          exit 0
+        fi
+        if [[ "$EASY_FIXTURE_MODE" == taildrop ]]; then
+          source /usr/local/bin/taildrop.sh
+          taildrop_gate || failure taildrop
           exit 0
         fi
         if [[ "$EASY_FIXTURE_MODE" == service-traffic ]]; then
