@@ -8,7 +8,7 @@ desktop_mode="${2:-}"
 benchmark_order="${3:-abba}"
 case "$benchmark_order" in abba|baab) ;; *) exit 2 ;; esac
 if [[ "$desktop_mode" != desktop-benchmark && "$benchmark_order" != abba ]]; then exit 2; fi
-case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-ipn-startup|desktop-ipn-repeat|desktop-benchmark|desktop-notifications|taildrop-targets|taildrop-transfer) ;; *) exit 2 ;; esac
+case "$desktop_mode" in ""|desktop|desktop-initial|persistence|pending|connection|initial|multi-peer|service-traffic|stopped-persistence|approval|ipn-watch|ipn-rust|desktop-ipn|desktop-ipn-recovery|desktop-ipn-startup|desktop-ipn-repeat|desktop-benchmark|desktop-notifications|taildrop-targets|taildrop-transfer|taildrop-progress) ;; *) exit 2 ;; esac
 extra_mounts=()
 upstream="tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
 runtime="ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
@@ -299,6 +299,10 @@ timeout "$fixture_timeout" docker run --rm --network none --cap-drop ALL \
         if [[ "$EASY_FIXTURE_MODE" == stopped-persistence ]]; then
           source /usr/local/bin/stopped-persistence.sh
           stopped_persistence_gate
+          exit 0
+        fi
+        if [[ "$EASY_FIXTURE_MODE" == taildrop-progress ]]; then
+          timeout 120s /usr/local/bin/testcontrol taildrop-progress || failure taildrop-progress
           exit 0
         fi
         if [[ "$EASY_FIXTURE_MODE" == taildrop-targets || "$EASY_FIXTURE_MODE" == taildrop-transfer ]]; then

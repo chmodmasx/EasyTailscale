@@ -5,6 +5,7 @@ on:
     paths:
       - 'crates/system-integration/**'
       - 'crates/notifications/**'
+      - 'crates/file-transfer/examples/**'
       - 'Cargo.lock'
       - '.github/workflows/session-dbus.yml'
   workflow_dispatch:

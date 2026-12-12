@@ -30,3 +30,7 @@ Do not merge to main before evidence review.
 ## Second integration candidate
 
 Combine previously passing picker (3449dc0), progress (a7c361f) and internal icon/package (39b0a82). The transfer preview uses the real portal selection result and keeps selected paths local; review and progress remain synthetic. Enrolled OS reboot passed private run 49013273678 (artifact 16632823271) with the same synthetic identity and TSMP peer connectivity. Full accessibility deferred by owner; preserve validated sidebar keyboard regression. Release remains unauthorized; no license assumed and production transport remains fail-closed pending supported profile binding.
+
+## Third candidate: real transport regression
+
+Integrate the passing isolated progress fixture b34ed09 (run 49035455180), retaining target, collision/transfer and progress scenarios in the same fail-fast-disabled matrix. Session D-Bus now also triggers when transfer examples change, because its workspace format check covers those sources. Production remains disabled: the fixture does not provide an atomic profile-bound mutation or production receive safety. Re-run all affected gates on this candidate before acceptance.
