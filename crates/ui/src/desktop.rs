@@ -156,6 +156,14 @@ fn update(
     enrollment: EnrollmentProbe,
     action: ActionProbe,
 ) -> Task<Message> {
+    let message = if matches!(message, Message::FocusActivate) {
+        let Some(message) = state.sidebar_focus.action(state.preview) else {
+            return Task::none();
+        };
+        message
+    } else {
+        message
+    };
     if matches!(message, Message::Refresh) {
         return read_task(state, probe, false);
     }
@@ -288,7 +296,10 @@ fn update_with_events(
 }
 
 fn subscription(_: &Demo) -> Subscription<Message> {
-    iced::system::theme_changes().map(Message::SystemTheme)
+    Subscription::batch([
+        iced::system::theme_changes().map(Message::SystemTheme),
+        iced::keyboard::listen().filter_map(crate::sidebar_focus::keyboard_message),
+    ])
 }
 
 fn view(state: &Demo) -> Element<'_, Message> {

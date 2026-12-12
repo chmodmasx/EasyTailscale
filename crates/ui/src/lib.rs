@@ -6,6 +6,8 @@ mod desktop;
 mod model;
 #[cfg(feature = "desktop")]
 mod views;
+#[cfg(feature = "desktop")]
+mod sidebar_focus;
 
 #[cfg(feature = "desktop")]
 pub use desktop::run;

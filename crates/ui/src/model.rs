@@ -29,6 +29,9 @@ pub enum Message {
     Theme(ThemeChoice),
     SystemTheme(Mode),
     Navigate(Page),
+    FocusStep(bool),
+    FocusActivate,
+    FocusClear,
     Connected(bool),
     Refresh,
     AutoRefresh,
@@ -50,6 +53,7 @@ pub enum Message {
 pub struct Demo {
     pub preview: bool,
     pub choice: ThemeChoice,
+    pub sidebar_focus: crate::sidebar_focus::Focus,
     pub system_dark: bool,
     pub page: Page,
     pub connected: bool,
@@ -89,6 +93,7 @@ impl Demo {
         Self {
             preview: true,
             choice,
+            sidebar_focus: crate::sidebar_focus::Focus::default(),
             system_dark: false,
             page,
             connected: true,
@@ -227,6 +232,9 @@ impl Demo {
     pub fn update(&mut self, message: Message) {
         match message {
             Message::Theme(choice) => self.choice = choice,
+            Message::FocusStep(backward) => self.sidebar_focus.step(self.preview, backward),
+            Message::FocusClear => self.sidebar_focus.clear(),
+            Message::FocusActivate => {}
             Message::SystemTheme(mode) => {
                 self.system_dark = matches!(mode, Mode::Dark);
             }
