@@ -34,3 +34,5 @@ its state and the account untouched. Never reset the VPN to fix a UI issue.
 
 No public downloads, source license choice, release assets or version tags
 are created by this audit.
+
+An original geometric SVG candidate now has a freedesktop desktop entry and hicolor icon path, and the package gate validates its XML, installation and removal. This is an internal visual proposal only; naming/trademark/license approval remains pending.

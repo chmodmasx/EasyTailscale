@@ -33,6 +33,7 @@ deps="$(dpkg-shlibdeps -O -e"$binary" | sed -n 's/^shlibs:Depends=//p')"
 [[ -n "$deps" ]]
 install -Dm755 "$binary" pkg/usr/bin/easy-tailscale-app
 install -Dm644 "$root/packaging/deb/easy-tailscale.desktop" pkg/usr/share/applications/easy-tailscale.desktop
+install -Dm644 "$root/packaging/deb/easy-tailscale.svg" pkg/usr/share/icons/hicolor/scalable/apps/easy-tailscale.svg
 install -Dm644 "$root/README.md" pkg/usr/share/doc/easy-tailscale/README.md
 cat > pkg/DEBIAN/control <<EOF
 Package: easy-tailscale

@@ -21,6 +21,7 @@ def audit(metadata, root):
             (root / name).is_file() for name in ("LICENSE", "LICENSE.md", "COPYING")
         ),
         "placeholder_maintainer": "packaging@example.invalid" in builder,
+        "original_icon_candidate_present": (root / "packaging/deb/easy-tailscale.svg").is_file(),
         "desktop_entry_uses_managed_wayland_app": (
             "Exec=/usr/bin/easy-tailscale-app --desktop-settings" in desktop.splitlines()
         ),

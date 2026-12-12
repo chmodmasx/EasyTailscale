@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img">
+  <title>EasyTailscale internal icon candidate</title>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#16334b"/>
+  <path d="M34 91 64 34 94 91M34 91h60" fill="none" stroke="#8acdf3" stroke-width="8" stroke-linejoin="round"/>
+  <rect x="22" y="80" width="24" height="24" rx="7" fill="#fff"/>
+  <rect x="52" y="22" width="24" height="24" rx="7" fill="#fff"/>
+  <rect x="82" y="80" width="24" height="24" rx="7" fill="#fff"/>
+</svg>

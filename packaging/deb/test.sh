@@ -22,10 +22,13 @@ dpkg-deb -x "$package" "$tmp/files"
 for script in preinst postinst prerm postrm triggers; do
   test ! -e "$tmp/control/$script"
 done
-diff -u <(printf '%s\n' usr/bin/easy-tailscale-app usr/share/applications/easy-tailscale.desktop usr/share/doc/easy-tailscale/README.md) \
+diff -u <(printf '%s\n' usr/bin/easy-tailscale-app usr/share/applications/easy-tailscale.desktop usr/share/doc/easy-tailscale/README.md usr/share/icons/hicolor/scalable/apps/easy-tailscale.svg) \
   <(cd "$tmp/files"; find usr -type f | LC_ALL=C sort)
 test -z "$(find "$tmp/files" -type l -o -perm /6000)"
 desktop-file-validate "$tmp/files/usr/share/applications/easy-tailscale.desktop"
+grep -Fxq 'Icon=easy-tailscale' "$tmp/files/usr/share/applications/easy-tailscale.desktop"
+test -s "$tmp/files/usr/share/icons/hicolor/scalable/apps/easy-tailscale.svg"
+python3 -c 'import sys,xml.etree.ElementTree as ET; assert ET.parse(sys.argv[1]).getroot().tag == "{http://www.w3.org/2000/svg}svg"' "$tmp/files/usr/share/icons/hicolor/scalable/apps/easy-tailscale.svg"
 grep -Fxq 'Exec=/usr/bin/easy-tailscale-app --desktop-settings' "$tmp/files/usr/share/applications/easy-tailscale.desktop"
 snapshot() {
   dpkg-query -W -f='${db:Status-Abbrev} ${Version}\n' tailscale 2>/dev/null || true
@@ -54,6 +57,7 @@ sudo dpkg -r easy-tailscale
 installed=0
 test ! -e /usr/bin/easy-tailscale-app
 test ! -e /usr/share/applications/easy-tailscale.desktop
+test ! -e /usr/share/icons/hicolor/scalable/apps/easy-tailscale.svg
 snapshot > "$out/daemon-after.txt"
 diff -u "$out/daemon-before.txt" "$out/daemon-after.txt"
 echo 'Internal DEB installation, native Wayland preview, managed lifecycle and removal: PASS' | tee "$out/result.txt"
