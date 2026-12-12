@@ -26,8 +26,10 @@ client=""
 compositor=""
 shell=""
 kded=""
+pipewire_pid=""
+wireplumber_pid=""
 cleanup() {
-  for pid in "$client" "$shell" "$kded" "$compositor"; do
+  for pid in "$client" "$shell" "$kded" "$wireplumber_pid" "$pipewire_pid" "$compositor"; do
     if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
   done
   rm -rf "$runtime"
@@ -56,6 +58,18 @@ busctl --user --timeout=3s call org.freedesktop.DBus /org/freedesktop/DBus org.f
 echo "Actual Plasma ActivityManager ready: PASS"
 plasmashell --version >"$out/plasma-version.txt"
 grep -Eq '6\.[0-9]+' "$out/plasma-version.txt"
+if [[ "${EASYTAILSCALE_TEST_VISUAL:-0}" == 1 ]]; then
+  pipewire >"$out/pipewire.log" 2>&1 &
+  pipewire_pid=$!
+  for _ in $(seq 1 50); do
+    kill -0 "$pipewire_pid"
+    [[ -S "$XDG_RUNTIME_DIR/pipewire-0" ]] && break
+    sleep .1
+  done
+  test -S "$XDG_RUNTIME_DIR/pipewire-0"
+  wireplumber >"$out/wireplumber.log" 2>&1 &
+  wireplumber_pid=$!
+fi
 kded6 >"$out/kded.log" 2>&1 &
 kded=$!
 plasmashell --no-respawn >"$out/plasmashell.log" 2>&1 &
@@ -80,13 +94,21 @@ probe="${EASYTAILSCALE_NATIVE_NOTIFICATION_PROBE:?missing native notification te
 test -x "$probe"
 if [[ "${EASYTAILSCALE_TEST_VISUAL:-0}" == 1 ]]; then
   # Use KDE's own screenshot client; no permission-policy overrides.
-  timeout 10s spectacle -b -n -f -o "$out/notification-before.png"
+  timeout --kill-after=2s 20s spectacle -b -n -f -o "$out/notification-before.png" >"$out/spectacle-before.log" 2>&1 || {
+    echo 'INFRA_INVALID: Spectacle before capture failed' >&2
+    cat "$out/spectacle-before.log" >&2
+    exit 1
+  }
   test -s "$out/notification-before.png"
 fi
 EASYTAILSCALE_TEST_NATIVE_NOTIFICATION=1 "$probe" --ignored --exact native_server_accepts_notice --nocapture | tee "$out/native-notification.txt"
 if [[ "${EASYTAILSCALE_TEST_VISUAL:-0}" == 1 ]]; then
   sleep 0.4
-  timeout 10s spectacle -b -n -f -o "$out/notification-after.png"
+  timeout --kill-after=2s 20s spectacle -b -n -f -o "$out/notification-after.png" >"$out/spectacle-after.log" 2>&1 || {
+    echo 'INFRA_INVALID: Spectacle after capture failed' >&2
+    cat "$out/spectacle-after.log" >&2
+    exit 1
+  }
   test -s "$out/notification-after.png"
   identify -format '%wx%h\n' "$out/notification-before.png" "$out/notification-after.png" >"$out/notification-dimensions.txt"
   test "$(sort -u "$out/notification-dimensions.txt" | wc -l)" = 1

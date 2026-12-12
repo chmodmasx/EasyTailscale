@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev jq imagemagick dbus python3-dbus fonts-dejavu-core plasma-workspace plasma-desktop kwin-wayland breeze breeze-icon-theme kded6 libgl1-mesa-dri wayland-utils kde-spectacle
+      - run: sudo bash tests/ci/install-apt.sh pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev jq imagemagick dbus python3-dbus fonts-dejavu-core plasma-workspace plasma-desktop kwin-wayland breeze breeze-icon-theme kded6 libgl1-mesa-dri wayland-utils kde-spectacle pipewire pipewire-bin wireplumber plasma-pa
       - run: rustup toolchain install 1.88.0 --profile minimal
       - name: Build app and actual notification transport
         run: |

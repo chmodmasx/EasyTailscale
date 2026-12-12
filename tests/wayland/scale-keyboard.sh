@@ -15,25 +15,26 @@ cleanup_client() {
 trap 'cleanup_client; stop_wayland' EXIT
 start_wayland "$out/sway.log"
 if [[ "$mode" == keyboard ]]; then
-  EASYTAILSCALE_SMOKE_THEME=light EASYTAILSCALE_SMOKE_PAGE=devices "$binary" --preview >"$out/keyboard.log" 2>&1 &
+  WAYLAND_DEBUG=client EASYTAILSCALE_SMOKE_THEME=light EASYTAILSCALE_SMOKE_PAGE=devices "$binary" --preview >"$out/keyboard.log" 2>&1 &
   client=$!
   wait_native_surface "$client" 'EasyTailscale — Preview'
   sleep .5
   capture_wayland "$out/keyboard-before.png"
   if zbarimg --quiet --raw "$out/keyboard-before.png" >/dev/null 2>&1; then exit 1; fi
-  # Only native virtual keyboard interaction in the private Sway session.
-  # Bound attempts; never use pointer or change pages with IPC.
-  found=false
-  for attempt in $(seq 1 12); do
-    kill -0 "$client"
-    wtype -k Tab
-    sleep .15
-    wtype -k Return
-    sleep .35
-    capture_wayland "$out/keyboard-$attempt.png"
-    if [[ "$(zbarimg --quiet --raw "$out/keyboard-$attempt.png" 2>/dev/null || true)" == "https://example.invalid/easy-tailscale-smoke" ]]; then found=true; break; fi
-  done
-  [[ "$found" == true ]] || { echo 'FAIL: keyboard-only navigation did not reach QR'; exit 1; }
+  # Keep a single virtual keyboard alive across keymap delivery, focus,
+  # Tab traversal and activation. Creating/destroying a device per key
+  # may remove the headless seat's keyboard before the client sees it.
+  swaymsg '[title="^EasyTailscale — Preview$"] focus' >"$out/focus.json"
+  swaymsg -t get_tree -r | jq -e 'any(.. | objects; .name? == "EasyTailscale — Preview" and .focused == true)' >/dev/null
+  wtype -s 700 -k Tab -s 350 -k Tab -s 350 -k Return -s 1500 >"$out/wtype.log" 2>&1 &
+  keyboard_pid=$!
+  sleep 1.65
+  capture_wayland "$out/keyboard-focus.png"
+  wait "$keyboard_pid"
+  capture_wayland "$out/keyboard-after.png"
+  grep -Eq 'wl_keyboard[@#][0-9]+\.enter\(' "$out/keyboard.log" || { echo 'INFRA_INVALID: no keyboard enter delivered'; exit 1; }
+  grep -Eq 'wl_keyboard[@#][0-9]+\.key\(' "$out/keyboard.log" || { echo 'INFRA_INVALID: no keyboard key events delivered'; exit 1; }
+  [[ "$(zbarimg --quiet --raw "$out/keyboard-after.png" 2>/dev/null || true)" == "https://example.invalid/easy-tailscale-smoke" ]] || { echo 'FAIL: keyboard events delivered but QR not reached'; exit 1; }
   echo 'Keyboard-only native navigation to readable QR: PASS'
   exit 0
 fi
