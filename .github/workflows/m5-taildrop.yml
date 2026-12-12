@@ -2,7 +2,7 @@ name: M5 Taildrop isolated transport
 
 on:
   push:
-    branches: ['development/m5-transfer', 'development/integration-candidate']
+    branches: ['development/m5-transfer', 'development/integration-candidate', 'development/taildrop-real-progress']
     paths:
       - 'tests/tailscale/**'
       - 'crates/tailscale-client/**'
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [taildrop-targets, taildrop-transfer]
+        scenario: [taildrop-progress]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
