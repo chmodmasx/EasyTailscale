@@ -1,6 +1,8 @@
 //! Desktop integration contracts, independent of Iced and D-Bus.
 
 #[cfg(feature = "session-dbus")]
+pub mod file_picker;
+#[cfg(feature = "session-dbus")]
 pub mod session;
 #[cfg(feature = "session-dbus")]
 pub mod tray;

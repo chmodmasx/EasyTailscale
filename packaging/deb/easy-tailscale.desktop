@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=EasyTailscale
+Icon=easy-tailscale
 Comment=Unofficial desktop client for Tailscale
 Exec=/usr/bin/easy-tailscale-app --desktop-settings
 Terminal=false
