@@ -17,6 +17,11 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
                     .color(palette.muted)
                     .into()
             },
+            if state.preview {
+                space::vertical().height(0).into()
+            } else {
+                navigation("Diagnostics", Page::Diagnostics, state.page, palette)
+            },
             space::vertical(),
             text("Appearance").size(13).color(palette.muted),
             appearance("System", ThemeChoice::System, state.choice, palette),

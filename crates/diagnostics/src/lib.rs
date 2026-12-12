@@ -13,21 +13,27 @@ pub struct Summary {
 
 impl Summary {
     pub fn from_snapshot(snapshot: &Snapshot) -> Self {
-        let ready = snapshot.availability == Availability::Ready;
+        Self::from_observation(
+            snapshot.availability,
+            snapshot.state,
+            snapshot.health,
+            snapshot.connection_control,
+        )
+    }
+
+    pub fn from_observation(
+        availability: Availability,
+        state: BackendState,
+        health: Health,
+        connection_control: Capability,
+    ) -> Self {
+        let ready = availability == Availability::Ready;
         Self {
-            availability: snapshot.availability,
-            state: if ready {
-                snapshot.state
-            } else {
-                BackendState::Unknown
-            },
-            health: if ready {
-                snapshot.health
-            } else {
-                Health::Unknown
-            },
+            availability,
+            state: if ready { state } else { BackendState::Unknown },
+            health: if ready { health } else { Health::Unknown },
             connection_control: if ready {
-                snapshot.connection_control
+                connection_control
             } else {
                 Capability::Unknown
             },

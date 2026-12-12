@@ -208,7 +208,12 @@ pub fn decode_taildrop_candidates(
         .into_iter()
         .flat_map(|map| map.0)
         .filter(|peer| peer.in_network_map && !peer.sharee_node)
-        .filter(|peer| matches!(peer.taildrop_target.as_ref().and_then(serde_json::Value::as_u64), Some(1 | 5)))
+        .filter(|peer| {
+            matches!(
+                peer.taildrop_target.as_ref().and_then(serde_json::Value::as_u64),
+                Some(1 | 5)
+            )
+        })
         .filter_map(|peer| peer.id)
         .collect();
     Ok(Some(

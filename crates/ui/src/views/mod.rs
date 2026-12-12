@@ -1,4 +1,5 @@
 mod devices;
+mod diagnostics;
 mod enrollment;
 mod local_action;
 mod sidebar;
@@ -13,6 +14,7 @@ pub fn view(state: &Demo) -> Element<'_, Message> {
     let content = match state.page {
         Page::Devices => devices::view(state, palette),
         Page::Enrollment => enrollment::view(state, palette),
+        Page::Diagnostics => diagnostics::view(state, palette),
     };
     row![
         sidebar::view(state, palette),
