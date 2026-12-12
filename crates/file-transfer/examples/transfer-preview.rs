@@ -72,7 +72,10 @@ impl Preview {
     }
 
     fn busy(&self) -> bool {
-        matches!(self.slot.phase(), Phase::Running(_) | Phase::CancelRequested(_))
+        matches!(
+            self.slot.phase(),
+            Phase::Running(_) | Phase::CancelRequested(_)
+        )
     }
 
     fn start(&mut self, operation: Operation) {
@@ -85,7 +88,10 @@ impl Preview {
 
     fn update(&mut self, message: Message) {
         if self.busy()
-            && !matches!(message, Message::CancelOperation | Message::WorkerFinished(..))
+            && !matches!(
+                message,
+                Message::CancelOperation | Message::WorkerFinished(..)
+            )
         {
             return;
         }
@@ -149,10 +155,16 @@ impl Preview {
             Message::WorkerFinished(id, result) => {
                 if self.slot.finish(id, result) {
                     self.status = match result {
-                        Completion::Accepted => "Preview acknowledged — no file was sent or received.",
+                        Completion::Accepted => {
+                            "Preview acknowledged — no file was sent or received."
+                        }
                         Completion::NotDispatched => "Preview not dispatched — no I/O.",
-                        Completion::Partial => "Preview partial result — reconcile before retrying.",
-                        Completion::Unconfirmed => "Preview uncertain result — reconcile before retrying.",
+                        Completion::Partial => {
+                            "Preview partial result — reconcile before retrying."
+                        }
+                        Completion::Unconfirmed => {
+                            "Preview uncertain result — reconcile before retrying."
+                        }
                     };
                 }
             }
