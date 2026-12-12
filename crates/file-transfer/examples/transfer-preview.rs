@@ -7,8 +7,8 @@ use easy_tailscale_file_transfer::{
     Collision, Completion, JobId, Operation, Phase, Progress, ReceiveIntent, SendIntent, Slot,
     Targets,
 };
-use iced::widget::{button, column, container, progress_bar, row, text};
 use easy_tailscale_system_integration::file_picker::{Kind, Selection, choose};
+use iced::widget::{button, column, container, progress_bar, row, text};
 use iced::{Element, Fill, Task, Theme};
 use std::{fmt, path::PathBuf, sync::Arc};
 
@@ -236,7 +236,11 @@ impl Preview {
         let send = column![
             text("Send a file").size(22),
             button("Choose local file").on_press_maybe(idle.then_some(Message::Choose(Kind::File))),
-            text(if self.file.is_some() { "File selected" } else { "No file selected" }),
+            text(if self.file.is_some() {
+                "File selected"
+            } else {
+                "No file selected"
+            }),
             button(if self.peer_selected {
                 "Selected: Example laptop"
             } else {
@@ -250,7 +254,11 @@ impl Preview {
             text("Receive files").size(22),
             button("Choose destination folder")
                 .on_press_maybe(idle.then_some(Message::Choose(Kind::Directory))),
-            text(if self.directory.is_some() { "Folder selected" } else { "No folder selected" }),
+            text(if self.directory.is_some() {
+                "Folder selected"
+            } else {
+                "No folder selected"
+            }),
             text(if self.collision == Collision::Skip {
                 "Selected: Skip existing (default)"
             } else {
@@ -263,7 +271,9 @@ impl Preview {
                     .on_press_maybe(idle.then_some(Message::SetCollision(Collision::Rename))),
             ]
             .spacing(8),
-            button("Review receive").on_press_maybe((idle && self.directory.is_some()).then_some(Message::ReviewReceive)),
+            button("Review receive").on_press_maybe(
+                (idle && self.directory.is_some()).then_some(Message::ReviewReceive)
+            ),
         ]
         .spacing(12);
         let review = if let Phase::Running(id) | Phase::CancelRequested(id) = self.slot.phase() {
@@ -435,7 +445,9 @@ mod tests {
     fn stale_picker_result_cannot_replace_current_selection() {
         let mut preview = fixture_preview();
         preview.picker_pending = Some((2, Kind::File));
-        let result = PickerResult(Arc::new(Selection::Selected(PathBuf::from("/synthetic/file"))));
+        let result = PickerResult(Arc::new(Selection::Selected(PathBuf::from(
+            "/synthetic/file",
+        ))));
         let _ = preview.update(Message::Picked(1, result.clone()));
         assert!(preview.file.is_none());
         assert_eq!(preview.picker_pending, Some((2, Kind::File)));

@@ -83,10 +83,18 @@ impl Preview {
                 text("Native file and folder selection").size(26),
                 text("Internal preview — no file contents, no transfer."),
                 button("Choose file").on_press_maybe(idle.then_some(Message::Choose(Kind::File))),
-                text(if self.file.is_some() { "File selected" } else { "No file selected" }),
+                text(if self.file.is_some() {
+                    "File selected"
+                } else {
+                    "No file selected"
+                }),
                 button("Choose destination folder")
                     .on_press_maybe(idle.then_some(Message::Choose(Kind::Directory))),
-                text(if self.directory.is_some() { "Folder selected" } else { "No folder selected" }),
+                text(if self.directory.is_some() {
+                    "Folder selected"
+                } else {
+                    "No folder selected"
+                }),
                 button("Clear selections").on_press_maybe(idle.then_some(Message::Clear)),
                 text(self.status),
             ]
