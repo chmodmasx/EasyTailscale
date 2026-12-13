@@ -38,3 +38,7 @@ Integrate the passing isolated progress fixture b34ed09 (run 49035455180), retai
 ## Fourth candidate: outgoing event contract and asset evidence
 
 The three real isolated Taildrop scenarios passed run 49038675379 and Session D-Bus passed run 49038675272 on b82198d. Merge the independently approved worker-domain contract (0896cb1, run 49038964377) and asset evidence collector (05685fb, run 49038830515, artifact 16644371686) from the same parent, without replacing unrelated source. Production profile-bound dispatch and safe receive commit are still unimplemented. The audit reports three tracked asset/locale entries and fourteen workspace packages without declared licenses; rights, maintainer, naming and authorization remain pending. Real portal folder/cancel acceptance is still a separate gate; do not merge the experimental portal branch until it passes.
+
+## Fifth candidate: real portal acceptance
+
+Run 49044335695 passed both KDE and GTK jobs with exact local synthetic file and directory selection and cancellation. Merge only the four portal fixture paths from bba0abe; retain formatted examples, worker progress binding, real Taildrop and release evidence. Enable the new gate on the integration candidate. Private installed Plasma regression uses the already passing f965e6b source pin in DevelopmentLab, not a dynamic public ref. The hosted development lab is available on this branch, including exact public source and rustfmt evidence. Production Taildrop remains disabled until profile and filesystem contracts are satisfied.
