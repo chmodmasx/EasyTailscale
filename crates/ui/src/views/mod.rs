@@ -3,6 +3,7 @@ mod diagnostics;
 mod enrollment;
 mod local_action;
 mod sidebar;
+mod transfers;
 
 use crate::model::{Demo, Message, Page};
 use easy_tailscale_design_system as design;
@@ -15,6 +16,7 @@ pub fn view(state: &Demo) -> Element<'_, Message> {
         Page::Devices => devices::view(state, palette),
         Page::Enrollment => enrollment::view(state, palette),
         Page::Diagnostics => diagnostics::view(state, palette),
+        Page::Transfers => transfers::view(state, palette),
     };
     row![
         sidebar::view(state, palette),

@@ -41,6 +41,17 @@ pub fn view(state: &Demo, palette: Palette) -> Element<'_, Message> {
                     palette,
                 )
             },
+            if state.preview {
+                space::vertical().height(0).into()
+            } else {
+                navigation(
+                    "Transfers",
+                    Page::Transfers,
+                    state.page,
+                    state.sidebar_focus.is(Target::Page(Page::Transfers)),
+                    palette,
+                )
+            },
             space::vertical(),
             text("Appearance").size(13).color(palette.muted),
             appearance(

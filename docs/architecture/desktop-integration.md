@@ -280,3 +280,7 @@ Commit c42569d passed native compositor, desktop, tray, GNOME, both DEB jobs and
 ### Full-session visual evidence (KVM)
 
 The separate private KVM run 49005169271, artifact 16630387019, contains a real native Plasma notification popup after the pinned Rust transport acknowledgement. Captures were inspected directly; notification-after-2.ppm shows the exact synthetic notice and native EasyTailscale settings window. The hosted Spectacle capture experiment remains failed, not a product delivery failure. Full guest serial evidence confirms installation, native frame, tray registration and removal, but the overall job failed on CRLF vs LF marker comparison. Follow-up 56bddb0 retains the raw evidence, adds a strict parser and full-session close/restore tests. This is synthetic notification visual validation, not proof of production opt-in across actual daemon transitions on a full desktop. Existing enrolled mock/private bus tests cover that separate behavior.
+
+### Live transfer page
+
+The ordinary desktop and installed settings shell share a read-only Transfers page. It uses the existing redacted status lifecycle and explicitly reports the profile-bound transport blocker, including when the daemon is Running. No synthetic recipient, file selection, success claim or daemon mutation is exposed. Preview QR keyboard order is unchanged; live sidebar includes Transfers. This is the shipping navigation/status shell, not the production transfer worker.

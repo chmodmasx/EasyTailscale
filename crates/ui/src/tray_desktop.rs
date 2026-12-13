@@ -100,7 +100,7 @@ impl State {
         self.close_to_tray
             && matches!(
                 self.demo.page,
-                model::Page::Devices | model::Page::Diagnostics
+                model::Page::Devices | model::Page::Diagnostics | model::Page::Transfers
             )
             && !self.demo.action.busy()
             && !self.demo.action.confirming()
