@@ -10,7 +10,7 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 - Rust + Iced; native Wayland-only Linux desktop experience inspired by macOS simplicity, without proprietary Apple assets. X11 sessions are outside the target scope.
 - No terminal required for normal workflows. Prefer graphical authorization and the official Tailscale QR login.
 - Persistent device enrollment and explicitly authorized temporary access are distinct features.
-- Reuse the official Tailscale daemon; no custom VPN protocol or coordination service in the initial release.
+- **Frontend first: reuse before reimplementation.** Consume official Tailscale capabilities; develop custom components only for necessary graphical UX, safe orchestration and Linux integration. See [ADR 0003](docs/architecture/adr/0003-frontend-first.md).
 - Respect existing tailnet policy, device approval, key expiry and local installation state. Never silently weaken authorization.
 - Modular workspace with independent feature boundaries, testable interfaces and no GUI root privileges.
 
@@ -19,6 +19,8 @@ An independent, unofficial Linux desktop client for Tailscale, focused on making
 - [Product requirements](docs/product/requirements.md)
 - [Architecture](docs/architecture/overview.md)
 - [Stack decision](docs/architecture/adr/0001-stack.md)
+- [Frontend-first architecture (accepted)](docs/architecture/adr/0003-frontend-first.md)
+- [Development instructions](AGENTS.md)
 - [QR and enrollment research](docs/research/tailscale-enrollment.md)
 - [Backend and state contracts](docs/architecture/backend-contract.md)
 - [Security boundaries](docs/security/threat-model.md)

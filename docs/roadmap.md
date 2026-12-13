@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current priority — accepted 2026-12-13
+
+Follow [ADR 0003: Frontend first](architecture/adr/0003-frontend-first.md). Complete the existing Taildrop integration using official Tailscale operations, reuse useful UI and tests, and simplify redundant code without weakening security. Do not add optional scope. Once M5 is closed, return to the original core: adapter simplification and compatibility, QR/browser onboarding and reconnect, graphical device management and connectivity, then end-to-end installation and distribution preparation. Parallelize independent work within these priorities. Historical milestones and results below are retained as evidence, not a superseding task order.
+
 - M0: repository, domain boundaries and documentation (scaffold only).
 - M1a (complete, local contract scope): dependency-free core/status/connection ports, enrollment reducer, profile-scoped inventory, serialized session composition, cancellation/reconciliation rules and locked CI. 43 tests passed with Rust 1.88.0 in run 46631158174. Real worker, daemon adapter, capability verification and cancellation enforcement remain M2 obligations.
 - M1b (initial integration complete): native Iced desktop with optional renderer features and unified lockfile validated in run 46637373688. Desktop scaling, accessibility, native KDE/GNOME and physical GPU runtime remain separate gates.

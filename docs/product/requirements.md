@@ -24,7 +24,7 @@ Three separate use cases: manually revocable cross-tailnet sharing, temporary me
 
 ## Later features
 
-Tray and basic diagnostics are early integration features; file transfer, advanced routes, Headscale and service integrations follow. Prioritize the QR/reconnect experience before these. No promise of feature availability until acceptance tests pass.
+Tray and basic diagnostics are early integration features; file transfer, advanced routes, Headscale and service integrations are optional. The core QR/reconnect experience remains the product priority. The owner approved finishing the already-started Taildrop integration first, without expanding its scope, then returning to the core backlog. All features must follow [ADR 0003: frontend first](../architecture/adr/0003-frontend-first.md), reusing official Tailscale operations rather than duplicating them. No promise of feature availability until acceptance tests pass.
 
 ## User flows and terminology
 

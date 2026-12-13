@@ -15,6 +15,8 @@ Dependencies should be introduced only when used. Proposed Iced baseline 0.14.0 
 
 ## Tailscale boundary
 
+**Frontend first is the binding rule.** See [ADR 0003](adr/0003-frontend-first.md). Consume existing official capabilities instead of duplicating them; justify custom code by a concrete unmet desktop UX or integration need. The official client remains the authority, and the GUI must not imply guarantees it cannot enforce.
+
 Official daemon is source of truth for enrollment and connectivity. Prefer documented CLI operations; isolate any LocalAPI integration behind compatibility checks. Never parse human-readable output as a stable contract without versioned tests. No custom VPN protocol or control server in MVP. Preserve existing daemon state and administrator policy. No direct privilege escalation in UI.
 
 ## Storage and privileges
