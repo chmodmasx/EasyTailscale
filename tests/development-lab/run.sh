@@ -14,6 +14,15 @@ case "${1:-}" in
       echo "Already formatted."
     fi
     ;;
+  source-review)
+    # Export only committed public source, never runner files or binaries.
+    git archive --format=zip --output="$out/source.zip" HEAD
+    git ls-tree -r HEAD > "$out/source-tree.txt"
+    sha256sum "$out/source.zip" > "$out/source.sha256"
+    cargo +1.88.0 fmt --all
+    git diff --binary -- '*.rs' > "$out/rustfmt.patch"
+    cargo +1.88.0 fmt --all -- --check
+    ;;
   core)
     cargo +1.88.0 fmt --all -- --check
     cargo +1.88.0 check --workspace --all-targets --locked --no-default-features

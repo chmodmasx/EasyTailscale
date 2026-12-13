@@ -2,7 +2,7 @@ name: Development lab
 
 on:
   push:
-    branches: ['development/wayland-only']
+    branches: ['development/wayland-only', 'development/integration-candidate']
     paths:
       - '.github/workflows/development-lab.yml'
       - 'tests/development-lab/**'
@@ -13,14 +13,14 @@ on:
         type: choice
         required: true
         default: core
-        options: [format, core, desktop, recovery, benchmark, benchmark-reverse, kvm, kvm-linux]
+        options: [format, core, desktop, recovery, benchmark, benchmark-reverse, kvm, kvm-linux, source-review]
 
 permissions:
   contents: read
 
 jobs:
   lab:
-    if: github.ref == 'refs/heads/development/wayland-only'
+    if: github.ref == 'refs/heads/development/wayland-only' || github.ref == 'refs/heads/development/integration-candidate'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -40,7 +40,7 @@ jobs:
             mode="$(cat tests/development-lab/request.txt)"
           fi
           case "$mode" in
-            format|core|desktop|recovery|benchmark|benchmark-reverse|kvm|kvm-linux) ;;
+            format|core|desktop|recovery|benchmark|benchmark-reverse|kvm|kvm-linux|source-review) ;;
             *) echo "Unknown lab task" >&2; exit 2 ;;
           esac
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
