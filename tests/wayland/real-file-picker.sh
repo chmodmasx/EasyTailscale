@@ -161,7 +161,14 @@ fi
 grim -o HEADLESS-1 "$out/directory-after-input.png" || true
 wait_marker DIRECTORY_PASS
 wait_dialog 'Select a file' cancellation
-wtype -s 600 -k Escape -s 800
+if [[ "$backend" == gtk ]]; then
+  # Run 49039125332: both path assertions passed; Escape timed out.
+  # The captured GTK header has a native Cancel button at (47,23).
+  click_dialog 'Select a file' 47 23
+else
+  wtype -s 600 -k Escape -s 800
+fi
+grim -o HEADLESS-1 "$out/cancellation-after-input.png" || true
 wait "$client"
 client=""
 grep -Fx 'REAL_PICKER: FILE_PASS' "$out/probe.log"
