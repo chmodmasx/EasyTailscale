@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 mod lifecycle;
 mod outgoing;
 mod receive;
+#[cfg(all(target_os = "linux", feature = "local-fs"))]
+pub mod receive_fs;
 pub use lifecycle::{Completion, JobId, Operation, Phase, Progress, Slot, Work};
 pub use outgoing::{OutgoingProgress, SendProgressBinding};
 pub use receive::{Collision, ConfirmedReceive, ReceiveIntent};

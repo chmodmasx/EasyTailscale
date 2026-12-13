@@ -1,0 +1,42 @@
+name: M5 safe local receive filesystem
+on:
+  push:
+    branches: ['development/m5-receive-filesystem', 'development/integration-candidate']
+    paths:
+      - 'crates/file-transfer/**'
+      - 'Cargo.lock'
+      - '.github/workflows/m5-receive-filesystem.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  receive:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy --component rustfmt
+      - name: Export pinned formatting evidence
+        run: |
+          mkdir -p "$RUNNER_TEMP/receive-fs"
+          cargo +1.88.0 fmt -p easy-tailscale-file-transfer
+          git diff -- crates/file-transfer > "$RUNNER_TEMP/receive-fs/rustfmt.patch"
+          git diff --exit-code -- crates/file-transfer
+      - name: Test unprivileged local filesystem operations
+        run: |
+          test "$(id -u)" != 0
+          cargo +1.88.0 clippy --locked -p easy-tailscale-file-transfer --features local-fs --all-targets -- -D warnings
+          cargo +1.88.0 test --locked -p easy-tailscale-file-transfer --features local-fs -- --nocapture
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: receive-fs-${{ matrix.os }}
+          path: ${{ runner.temp }}/receive-fs/
+          retention-days: 7
+          if-no-files-found: warn

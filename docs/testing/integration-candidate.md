@@ -42,3 +42,7 @@ The three real isolated Taildrop scenarios passed run 49038675379 and Session D-
 ## Fifth candidate: real portal acceptance
 
 Run 49044335695 passed both KDE and GTK jobs with exact local synthetic file and directory selection and cancellation. Merge only the four portal fixture paths from bba0abe; retain formatted examples, worker progress binding, real Taildrop and release evidence. Enable the new gate on the integration candidate. Private installed Plasma regression uses the already passing f965e6b source pin in DevelopmentLab, not a dynamic public ref. The hosted development lab is available on this branch, including exact public source and rustfmt evidence. Production Taildrop remains disabled until profile and filesystem contracts are satisfied.
+
+## Sixth candidate: local receive filesystem safety
+
+Independent run 49044854617 passed pinned formatting, Clippy and unprivileged tests on Ubuntu 24.04 and 26.04 (4be0014). Merge only the six reviewed filesystem feature paths; the local sink is opt-in, descriptor-anchored, non-overwriting, and never deletes a daemon inbox entry. It stages anonymous files with exact size and sync before linking, rejects changed directories and symlink paths, and reports uncertain durability separately. Unsupported O_TMPFILE/openat2/procfs cases fail closed. This is a local filesystem prerequisite, not a production transport, inbox cleanup or UI claim. Keep the product's default feature graph and existing Wayland-only build unchanged. Regression gates are required on this merge.
