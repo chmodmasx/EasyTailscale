@@ -1,0 +1,28 @@
+name: M5 app composition
+on:
+  push:
+    branches: ['development/m5-composed-local-worker', 'development/integration-candidate']
+    paths:
+      - 'crates/app/**'
+      - 'crates/file-transfer/**'
+      - 'Cargo.lock'
+      - '.github/workflows/m5-composition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  composition:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - run: cargo +1.88.0 fmt -p easy-tailscale-app -- --check
+      - run: cargo +1.88.0 clippy --locked -p easy-tailscale-app --features transfer-composition --all-targets -- -D warnings
+      - run: cargo +1.88.0 test --locked -p easy-tailscale-app --features transfer-composition --test transfer_composition -- --nocapture

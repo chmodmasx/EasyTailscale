@@ -13,8 +13,11 @@ easy-tailscale-devices.workspace = true
 easy-tailscale-ui = { workspace = true, optional = true }
 easy-tailscale-tailscale-client = { path = "../tailscale-client", optional = true, features = ["cli"] }
 
+easy-tailscale-file-transfer = { path = "../file-transfer", optional = true, features = ["local-fs"] }
+
 [features]
 default = []
+transfer-composition = ["dep:easy-tailscale-file-transfer", "easy-tailscale-file-transfer/local-fs-tests"]
 enrollment-events = ["dep:easy-tailscale-tailscale-client"]
 desktop = ["dep:easy-tailscale-ui", "easy-tailscale-ui/desktop", "dep:easy-tailscale-tailscale-client"]
 gpu = ["desktop", "easy-tailscale-ui/gpu"]

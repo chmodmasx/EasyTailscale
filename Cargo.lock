@@ -646,6 +646,7 @@ dependencies = [
  "easy-tailscale-authentication",
  "easy-tailscale-core",
  "easy-tailscale-devices",
+ "easy-tailscale-file-transfer",
  "easy-tailscale-network",
  "easy-tailscale-tailscale-client",
  "easy-tailscale-ui",
