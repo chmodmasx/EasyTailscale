@@ -54,3 +54,7 @@ Independent Ubuntu 24.04/26.04 matrix runs 49058136240 and 49058105074 both pass
 ## Eighth candidate: native Transfers navigation
 
 Run 49058164510 passed formatting, lint, desktop tests and experimental tray compilation at dbf7820. Integrate the exact nine reviewed UI branch paths; retain all previously approved local filesystem features. The live Transfers page reports availability without authorizing real transfer operations. Its profile-scoped transport prerequisite is still open. Prior filesystem integration 02b90bb passed nine workflows. The private Plasma regression 49044330401 passed on pinned f965e6b, not this new candidate. Require new integration regressions.
+
+## Frontend-first cleanup
+
+The official unprivileged CLI transport matrix at 83612e140c414a6b7a9f9f22d69791d0c6378ddf passed run 49073631012. Retire the unused experimental send/receive filesystem modules, local-fs features, exclusive filesystem workflow and empty privileged-helper placeholder. Keep the GUI and operation-domain work; the production transfer page remains disabled until a safe official adapter is wired. No changes to the official daemon or existing product connection path in this cleanup. The prior tree remains available in Git. Locked core, domain, and transport regression results for the cleanup are pending.

@@ -2,7 +2,7 @@ name: Rust core
 
 on:
   push:
-    branches: [main, 'development/wayland-only', 'development/integration-candidate']
+    branches: [main, 'development/wayland-only', 'development/integration-candidate', 'development/m5-official-cli']
   pull_request:
     branches: [main]
   workflow_dispatch:

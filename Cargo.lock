@@ -694,8 +694,6 @@ dependencies = [
  "easy-tailscale-core",
  "easy-tailscale-system-integration",
  "iced",
- "rustix 1.1.6",
- "tempfile",
 ]
 
 [[package]]
@@ -707,10 +705,6 @@ dependencies = [
 
 [[package]]
 name = "easy-tailscale-notifications"
-version = "0.1.0-alpha.0"
-
-[[package]]
-name = "easy-tailscale-privileged-helper"
 version = "0.1.0-alpha.0"
 
 [[package]]

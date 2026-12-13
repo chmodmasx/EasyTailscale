@@ -11,7 +11,6 @@ members = [
     "crates/file-transfer",
     "crates/network",
     "crates/diagnostics",
-    "crates/privileged-helper",
     "crates/system-integration",
     "crates/notifications",
     "crates/configuration",

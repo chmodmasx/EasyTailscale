@@ -9,15 +9,8 @@ easy-tailscale-core.workspace = true
 iced = { workspace = true, optional = true }
 easy-tailscale-system-integration = { path = "../system-integration", optional = true, features = ["session-dbus"] }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-rustix = { version = "=1.1.6", features = ["fs"], optional = true }
-
-tempfile = { version = "=3.27.0", optional = true }
-
 [features]
 default = []
-local-fs = ["dep:rustix"]
-local-fs-tests = ["local-fs", "dep:tempfile"]
 transfer-preview = ["dep:iced", "dep:easy-tailscale-system-integration"]
 file-picker-preview = ["dep:iced", "dep:easy-tailscale-system-integration"]
 
