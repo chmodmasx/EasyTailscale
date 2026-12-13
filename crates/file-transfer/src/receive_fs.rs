@@ -184,7 +184,7 @@ impl StagedReceive<'_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "local-fs-tests"))]
 mod tests {
     use super::*;
     use std::os::unix::fs::{PermissionsExt, symlink};

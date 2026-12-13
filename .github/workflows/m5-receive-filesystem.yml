@@ -28,11 +28,15 @@ jobs:
           cargo +1.88.0 fmt -p easy-tailscale-file-transfer
           git diff -- crates/file-transfer > "$RUNNER_TEMP/receive-fs/rustfmt.patch"
           git diff --exit-code -- crates/file-transfer
+      - name: Preserve dependency-free default graph
+        run: |
+          cargo +1.88.0 tree --workspace --no-default-features --locked --edges normal,build,dev --prefix none --format '{p}' > "$RUNNER_TEMP/receive-fs/core-tree.txt"
+          if grep -E '^([^ ]+) v[^ ]+$' "$RUNNER_TEMP/receive-fs/core-tree.txt"; then exit 1; fi
       - name: Test unprivileged local filesystem operations
         run: |
           test "$(id -u)" != 0
-          cargo +1.88.0 clippy --locked -p easy-tailscale-file-transfer --features local-fs --all-targets -- -D warnings
-          cargo +1.88.0 test --locked -p easy-tailscale-file-transfer --features local-fs -- --nocapture
+          cargo +1.88.0 clippy --locked -p easy-tailscale-file-transfer --features local-fs-tests --all-targets -- -D warnings
+          cargo +1.88.0 test --locked -p easy-tailscale-file-transfer --features local-fs-tests -- --nocapture
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
