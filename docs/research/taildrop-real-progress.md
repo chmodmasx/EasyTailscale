@@ -20,3 +20,23 @@ This is a test-only official transport oracle, not a production Rust worker.
 It does not waive the existing profile-identity requirement. Production
 dispatch remains disabled; actual receive/download safety is a separate
 gate. The fixture cannot use arbitrary user paths or destinations.
+
+## Frontend-first correction (ADR 0003)
+
+Reuse the existing official CLI roundtrip rather than building a second transfer
+or filesystem engine. The previous CLI roundtrip ran as root; the revised
+gate runs the same send, collision skip, rename and exact-byte checks as the
+unprivileged fixture operator on both disposable daemons. The setup-only
+operator grants remain confined to the existing network-none container; the
+product must not grant operator permission itself. Results are pending CI.
+
+The documented CLI supports explicit file send, one inbox-batch receive into
+a chosen directory, and skip/rename collision handling. A successful receive
+command does not mean a particular file was present. A failed or cancelled
+batch may have partial local effects; no automatic retry or rollback claim.
+The CLI's terminal progress output is not a stable structured API. Use an
+indeterminate progress indicator unless an authoritative, correlated count
+is available. The official CLI does not establish atomic profile binding.
+Do not silently relax the existing profile requirement, and do not expose
+live transfer controls until their actual scope and authorization are resolved.
+See [ADR 0003](../architecture/adr/0003-frontend-first.md).

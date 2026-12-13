@@ -21,7 +21,18 @@ taildrop_targets_gate() {
 }
 
 taildrop_transfer_gate() {
-  [[ "$EASY_FIXTURE_MODE" == taildrop-transfer ]] || return 1
+  [[ "$EASY_FIXTURE_MODE" == taildrop-transfer && "$(id -u)" == 0 ]] || return 1
+  # Configure only the two disposable daemons in the existing network-none
+  # fixture. The product must never change the operator or elevate itself.
+  /usr/bin/tailscale set --operator=nobody >/tmp/taildrop-operator-a.log 2>&1 || return 1
+  /usr/bin/tailscale --socket=/tmp/b.sock set --operator=nobody >/tmp/taildrop-operator-b.log 2>&1 || return 1
+  setpriv --reuid=nobody --regid=nogroup --clear-groups -- \
+    bash -ec 'source /usr/local/bin/taildrop.sh; taildrop_transfer_unprivileged'
+}
+
+taildrop_transfer_unprivileged() {
+  [[ "$EASY_FIXTURE_MODE" == taildrop-transfer && "$(id -u)" != 0 ]] || return 1
+  echo 'Official CLI send/receive as unprivileged fixture operator'
   local target="" dir
   # The official target list is obtained from the actual daemon. No
   # arbitrary host, network, user-selected data or production command.
@@ -32,16 +43,16 @@ taildrop_transfer_gate() {
   printf 'synthetic-taildrop-payload\n' >"$dir/source/fixture.txt"
   printf 'existing-file-must-survive\n' >"$dir/inbox/fixture.txt"
   cp "$dir/inbox/fixture.txt" "$dir/original.txt" || return 1
-  timeout 40s /usr/bin/tailscale file cp "$dir/source/fixture.txt" "$target:" >/tmp/taildrop-send.log 2>&1 || return 1
+  timeout 40s /usr/bin/tailscale file cp "$dir/source/fixture.txt" "$target:" >"$dir/send.log" 2>&1 || return 1
   echo 'Official Taildrop send accepted: PASS'
   # Skip is intentionally nonzero on a conflict; verify the existing
   # file is unchanged and then retrieve the still-queued payload by rename.
   local skip_rc=0
-  timeout 15s /usr/bin/tailscale --socket=/tmp/b.sock file get --conflict=skip "$dir/inbox" >/tmp/taildrop-skip.log 2>&1 || skip_rc=$?
+  timeout 15s /usr/bin/tailscale --socket=/tmp/b.sock file get --conflict=skip "$dir/inbox" >"$dir/skip.log" 2>&1 || skip_rc=$?
   [[ "$skip_rc" == 1 ]] || { echo 'Expected CLI conflict failure' >&2; return 1; }
   cmp "$dir/original.txt" "$dir/inbox/fixture.txt" || return 1
   echo 'Taildrop skip preserves existing destination: PASS'
-  timeout 15s /usr/bin/tailscale --socket=/tmp/b.sock file get --conflict=rename "$dir/inbox" >/tmp/taildrop-get.log 2>&1 || return 1
+  timeout 15s /usr/bin/tailscale --socket=/tmp/b.sock file get --conflict=rename "$dir/inbox" >"$dir/get.log" 2>&1 || return 1
   cmp "$dir/original.txt" "$dir/inbox/fixture.txt" || return 1
   local -a received=()
   mapfile -d '' -t received < <(find "$dir/inbox" -maxdepth 1 -type f ! -name fixture.txt -print0)
@@ -49,4 +60,5 @@ taildrop_transfer_gate() {
   cmp "$dir/source/fixture.txt" "${received[0]}" || return 1
   echo 'Taildrop rename collision, exact received bytes and original unchanged: PASS'
   rm -rf "$dir"
+  echo 'Unprivileged official Taildrop roundtrip: PASS'
 }
