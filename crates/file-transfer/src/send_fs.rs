@@ -111,14 +111,7 @@ mod tests {
     fn fifo_is_not_opened_for_reading() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("fifo");
-        rustix::fs::mknodat(
-            CWD,
-            &path,
-            FileType::Fifo,
-            Mode::RUSR | Mode::WUSR,
-            0,
-        )
-        .unwrap();
+        rustix::fs::mknodat(CWD, &path, FileType::Fifo, Mode::RUSR | Mode::WUSR, 0).unwrap();
         assert!(matches!(
             SendSource::open(&path),
             Err(SendFsError::NotRegular)
