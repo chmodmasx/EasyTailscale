@@ -694,6 +694,8 @@ dependencies = [
  "easy-tailscale-core",
  "easy-tailscale-system-integration",
  "iced",
+ "rustix 1.1.6",
+ "tempfile",
 ]
 
 [[package]]
