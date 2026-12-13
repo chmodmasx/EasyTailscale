@@ -1,7 +1,7 @@
 name: M5 desktop diagnostics
 on:
   push:
-    branches: ['development/m5-transfer', 'development/integration-candidate']
+    branches: ['development/m5-transfer', 'development/integration-candidate', 'development/m5-transfers-page']
     paths:
       - 'crates/ui/**'
       - 'crates/diagnostics/**'

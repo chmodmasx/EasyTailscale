@@ -50,3 +50,7 @@ Independent run 49044854617 passed pinned formatting, Clippy and unprivileged te
 ## Seventh candidate: local send and cancellable receive
 
 Independent Ubuntu 24.04/26.04 matrix runs 49058136240 and 49058105074 both passed pinned Rustfmt, dependency-free default graph, Clippy and isolated filesystem tests. Integrate descriptor-bound regular-file send sources and cooperative cancellation of anonymous local receive staging. No production daemon transport is enabled; profile atomicity, reader deadlines, exact transport acknowledgment and safe inbox cleanup remain separate obligations. No new dependencies or default feature activation.
+
+## Eighth candidate: native Transfers navigation
+
+Run 49058164510 passed formatting, lint, desktop tests and experimental tray compilation at dbf7820. Integrate the exact nine reviewed UI branch paths; retain all previously approved local filesystem features. The live Transfers page reports availability without authorizing real transfer operations. Its profile-scoped transport prerequisite is still open. Prior filesystem integration 02b90bb passed nine workflows. The private Plasma regression 49044330401 passed on pinned f965e6b, not this new candidate. Require new integration regressions.

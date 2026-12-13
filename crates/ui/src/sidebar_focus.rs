@@ -18,6 +18,7 @@ const PREVIEW: &[Target] = &[
 const LIVE: &[Target] = &[
     Target::Page(Page::Devices),
     Target::Page(Page::Diagnostics),
+    Target::Page(Page::Transfers),
     Target::Theme(ThemeChoice::System),
     Target::Theme(ThemeChoice::Light),
     Target::Theme(ThemeChoice::Dark),
@@ -93,6 +94,19 @@ mod tests {
         assert!(matches!(
             focus.action(false),
             Some(Message::Navigate(Page::Diagnostics))
+        ));
+        assert!(focus.action(true).is_none());
+    }
+
+    #[test]
+    fn live_focus_reaches_transfers_but_preview_does_not() {
+        let mut focus = Focus::default();
+        for _ in 0..3 {
+            focus.step(false, false);
+        }
+        assert!(matches!(
+            focus.action(false),
+            Some(Message::Navigate(Page::Transfers))
         ));
         assert!(focus.action(true).is_none());
     }
