@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const NAME_LIMIT: usize = 255;
 const RENAME_LIMIT: u32 = 100;
@@ -20,6 +21,7 @@ pub enum ReceiveFsError {
     InvalidName,
     SizeMismatch,
     CollisionLimit,
+    Cancelled,
     Io(io::ErrorKind),
 }
 
@@ -108,6 +110,21 @@ impl ReceiveDirectory {
         expected: u64,
         source: impl Read,
     ) -> Result<StagedReceive<'_>, ReceiveFsError> {
+        self.stage_cancellable(name, expected, source, &AtomicBool::new(false))
+    }
+
+    /// Cooperative cancellation at read and staging boundaries. The reader
+    /// itself must bound blocking I/O; cancellation is not a rollback.
+    pub fn stage_cancellable(
+        &self,
+        name: &str,
+        expected: u64,
+        source: impl Read,
+        cancelled: &AtomicBool,
+    ) -> Result<StagedReceive<'_>, ReceiveFsError> {
+        if cancelled.load(Ordering::Acquire) {
+            return Err(ReceiveFsError::Cancelled);
+        }
         if !valid_name(name) {
             return Err(ReceiveFsError::InvalidName);
         }
@@ -123,11 +140,34 @@ impl ReceiveDirectory {
         )
         .map_err(os_error)?;
         let mut file = File::from(fd);
-        let copied = io::copy(&mut source.take(limit), &mut file).map_err(io_error)?;
+        let mut input = source.take(limit);
+        let mut copied = 0;
+        let mut buffer = [0_u8; 16 * 1024];
+        loop {
+            if cancelled.load(Ordering::Acquire) {
+                return Err(ReceiveFsError::Cancelled);
+            }
+            let read = match input.read(&mut buffer) {
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                result => result.map_err(io_error)?,
+            };
+            if cancelled.load(Ordering::Acquire) {
+                return Err(ReceiveFsError::Cancelled);
+            }
+            if read == 0 {
+                break;
+            }
+            use std::io::Write;
+            file.write_all(&buffer[..read]).map_err(io_error)?;
+            copied += read as u64;
+        }
         if copied != expected {
             return Err(ReceiveFsError::SizeMismatch);
         }
         file.sync_all().map_err(io_error)?;
+        if cancelled.load(Ordering::Acquire) {
+            return Err(ReceiveFsError::Cancelled);
+        }
         Ok(StagedReceive {
             directory: self,
             file,
@@ -147,6 +187,15 @@ impl StagedReceive<'_> {
     /// existing directory entry, including a symlink. The only followed link
     /// is the kernel's reference to our still-open anonymous file.
     pub fn commit(self, collision: Collision) -> Result<LocalCommit, ReceiveFsError> {
+        self.commit_cancellable(collision, &AtomicBool::new(false))
+    }
+
+    /// Once linking succeeds, cancellation must not claim the file vanished.
+    pub fn commit_cancellable(
+        self,
+        collision: Collision,
+        cancelled: &AtomicBool,
+    ) -> Result<LocalCommit, ReceiveFsError> {
         let source = format!("/proc/self/fd/{}", self.file.as_raw_fd());
         for index in 0..=RENAME_LIMIT {
             let candidate = if index == 0 {
@@ -158,6 +207,9 @@ impl StagedReceive<'_> {
                 return Err(ReceiveFsError::CollisionLimit);
             }
             self.directory.check_identity()?;
+            if cancelled.load(Ordering::Acquire) {
+                return Err(ReceiveFsError::Cancelled);
+            }
             match fs::linkat(
                 CWD,
                 source.as_str(),
@@ -188,6 +240,34 @@ impl StagedReceive<'_> {
 mod tests {
     use super::*;
     use std::os::unix::fs::{PermissionsExt, symlink};
+
+    #[test]
+    fn cancellation_during_read_or_before_publish_leaves_no_entries() {
+        struct CancelOnRead<'a>(&'a AtomicBool);
+        impl Read for CancelOnRead<'_> {
+            fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+                buffer[0] = b'x';
+                self.0.store(true, Ordering::Release);
+                Ok(1)
+            }
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let directory = ReceiveDirectory::open(temp.path()).unwrap();
+        let cancelled = AtomicBool::new(false);
+        assert!(matches!(
+            directory.stage_cancellable("fixture", 1, CancelOnRead(&cancelled), &cancelled),
+            Err(ReceiveFsError::Cancelled)
+        ));
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0);
+        cancelled.store(false, Ordering::Release);
+        let stage = directory.stage("fixture", 1, &b"x"[..]).unwrap();
+        cancelled.store(true, Ordering::Release);
+        assert!(matches!(
+            stage.commit_cancellable(Collision::Skip, &cancelled),
+            Err(ReceiveFsError::Cancelled)
+        ));
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0);
+    }
 
     #[test]
     fn exact_bytes_become_visible_only_after_commit() {
