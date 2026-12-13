@@ -27,3 +27,7 @@ Do not infer support from a passing build or source review. Record exact upstrea
 - https://github.com/tailscale/tailscale/blob/main/docs/cli.md
 - https://github.com/tailscale/tailscale/blob/main/cmd/tailscale/cli/up.go
 - https://headscale.net/stable/about/features/
+
+## Frontend-first connection candidate (2026-12-13)
+
+For an existing enrolled device, use the documented bare `tailscale up` and `tailscale down` commands instead of the debug preference mutation. Upstream v1.104.7 and v1.106.4 both special-case the flag-free resume of an enrolled device. Do not add `--timeout`, `--reset`, or auth flags; bound the child in the existing process runner. Reconcile authoritative state, do not retry a possibly dispatched command. Retain the existing permission and fresh-state gates. The public CLI path admits matching stable 1.x releases from 1.104.7 onward; this is a compatibility policy, not certification of every release. Initial NeedsLogin still uses the original exact-version bridge until official authorization is migrated; no downgrade or silent preference changes. Existing isolated regression tests and a selected preference-preservation check are pending for this candidate.

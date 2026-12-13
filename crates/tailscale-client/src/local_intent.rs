@@ -1,5 +1,5 @@
 //! Explicit local-daemon intent, not a profile-bound operation.
-//! Only the pinned upstream CLI and a fixed WantRunning mask are used.
+//! Documented up/down for an existing enrollment; a pinned initial-sign-in bridge.
 
 use std::time::Duration;
 
@@ -32,13 +32,6 @@ pub enum LocalIntentError {
 }
 
 impl LocalIntent {
-    fn body(self) -> &'static str {
-        match self {
-            Self::Enable => r#"{"WantRunning":true,"WantRunningSet":true}"#,
-            Self::Disable => r#"{"WantRunning":false,"WantRunningSet":true}"#,
-        }
-    }
-
     fn accepts(self, state: BackendState) -> bool {
         matches!(
             (self, state),
@@ -50,11 +43,29 @@ impl LocalIntent {
     }
 }
 
-fn supported(versions: VersionReport) -> bool {
-    versions.client == TESTED
-        && versions.daemon == Some(TESTED)
-        && !versions.client_development
-        && !versions.client_unstable
+fn supported(versions: VersionReport, observed: BackendState) -> bool {
+    if versions.same_release() != Some(true)
+        || versions.client_development
+        || versions.client_unstable
+    {
+        return false;
+    }
+    if observed == BackendState::NeedsLogin {
+        // The initial-sign-in bridge still uses a release-specific API.
+        return versions.client == TESTED;
+    }
+    // Documented CLI operations: allow matching stable 1.x releases from
+    // the verified baseline onward. This is not a certification of every
+    // later build; unknown major versions remain outside this contract.
+    versions.client.major == 1 && (versions.client.minor, versions.client.patch) >= (104, 7)
+}
+
+fn existing_command(intent: LocalIntent, observed: BackendState) -> Option<&'static [&'static str]> {
+    match (intent, observed) {
+        (LocalIntent::Enable, BackendState::Stopped) => Some(&["up"]),
+        (LocalIntent::Disable, BackendState::Running) => Some(&["down"]),
+        _ => None,
+    }
 }
 
 #[derive(Deserialize)]
@@ -75,7 +86,7 @@ pub fn request_local_intent(
     if !intent.accepts(observed) {
         return Err(LocalIntentError::StateChanged);
     }
-    if !supported(CliStatus.versions().map_err(LocalIntentError::Query)?) {
+    if !supported(CliStatus.versions().map_err(LocalIntentError::Query)?, observed) {
         return Err(LocalIntentError::UnsupportedRelease);
     }
     // The upstream list endpoint requires PermitWrite even for GET.
@@ -86,17 +97,32 @@ pub fn request_local_intent(
     if fresh.state != observed {
         return Err(LocalIntentError::StateChanged);
     }
-    // The official systray uses this same two-field mask. The CLI debug
-    // bridge is release-specific and is not exposed as a generic app API.
+    if let Some(args) = existing_command(intent, observed) {
+        // A bare up is the official resume path for an enrolled device.
+        // Adding even --timeout changes upstream's no-flags fast path.
+        // Bound the child externally; do not pass reset or auth flags.
+        return command::invoke_cli(args, TIMEOUT, LIMIT)
+            .map(|_| ())
+            .map_err(|_| LocalIntentError::WriteUnconfirmed);
+    }
+    // Initial sign-in still uses the old pinned two-field bridge until
+    // the official browser/QR flow is migrated independently. No reset,
+    // control server changes, or forced reauthentication.
     let response = command::invoke_cli(
-        &["debug", "localapi", "PATCH", "prefs", intent.body()],
+        &[
+            "debug",
+            "localapi",
+            "PATCH",
+            "prefs",
+            r#"{"WantRunning":true,"WantRunningSet":true}"#,
+        ],
         TIMEOUT,
         LIMIT,
     )
     .map_err(|_| LocalIntentError::WriteUnconfirmed)?;
     let prefs: PreferenceResult =
         serde_json::from_slice(&response).map_err(|_| LocalIntentError::WriteUnconfirmed)?;
-    if prefs.want_running != (intent == LocalIntent::Enable) {
+    if !prefs.want_running {
         return Err(LocalIntentError::WriteUnconfirmed);
     }
     Ok(())
@@ -107,13 +133,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_want_running_mask_is_sent() {
-        for (intent, value) in [(LocalIntent::Enable, true), (LocalIntent::Disable, false)] {
-            let body: serde_json::Value = serde_json::from_str(intent.body()).unwrap();
-            assert_eq!(body.as_object().unwrap().len(), 2);
-            assert_eq!(body["WantRunning"], value);
-            assert_eq!(body["WantRunningSet"], true);
-        }
+    fn existing_connection_uses_only_documented_bare_commands() {
+        assert_eq!(
+            existing_command(LocalIntent::Enable, BackendState::Stopped),
+            Some(&["up"][..])
+        );
+        assert_eq!(
+            existing_command(LocalIntent::Disable, BackendState::Running),
+            Some(&["down"][..])
+        );
+        assert!(existing_command(LocalIntent::Enable, BackendState::NeedsLogin).is_none());
+        assert!(existing_command(LocalIntent::Disable, BackendState::Stopped).is_none());
     }
 
     #[test]
@@ -127,47 +157,50 @@ mod tests {
     }
 
     #[test]
-    fn version_gate_rejects_untested_or_development_builds() {
+    fn version_gate_distinguishes_public_cli_from_pinned_sign_in() {
         let mut report = VersionReport {
             client: TESTED,
             daemon: Some(TESTED),
             client_development: false,
             client_unstable: false,
         };
-        assert!(supported(report));
+        assert!(supported(report, BackendState::Stopped));
+        assert!(supported(report, BackendState::NeedsLogin));
+        let newer = Release {
+            major: 1,
+            minor: 106,
+            patch: 4,
+        };
+        report.client = newer;
+        report.daemon = Some(newer);
+        assert!(supported(report, BackendState::Stopped));
+        assert!(supported(report, BackendState::Running));
+        assert!(!supported(report, BackendState::NeedsLogin));
+        report.client_unstable = true;
+        assert!(!supported(report, BackendState::Stopped));
+        report.client_unstable = false;
+        report.client_development = true;
+        assert!(!supported(report, BackendState::Stopped));
+        report.client_development = false;
+        report.daemon = Some(TESTED);
+        assert!(!supported(report, BackendState::Stopped));
+        report.daemon = None;
+        assert!(!supported(report, BackendState::Stopped));
         for release in [
-            Release {
-                major: 1,
-                minor: 106,
-                patch: 4,
-            },
             Release {
                 major: 1,
                 minor: 104,
                 patch: 6,
             },
+            Release {
+                major: 2,
+                minor: 0,
+                patch: 0,
+            },
         ] {
-            assert!(!supported(VersionReport {
-                client: release,
-                daemon: Some(release),
-                ..report
-            }));
-            assert!(!supported(VersionReport {
-                daemon: Some(release),
-                ..report
-            }));
-            assert!(!supported(VersionReport {
-                client: release,
-                ..report
-            }));
+            report.client = release;
+            report.daemon = Some(release);
+            assert!(!supported(report, BackendState::Stopped));
         }
-        report.client_unstable = true;
-        assert!(!supported(report));
-        report.client_unstable = false;
-        report.client_development = true;
-        assert!(!supported(report));
-        report.client_development = false;
-        report.daemon = None;
-        assert!(!supported(report));
     }
 }

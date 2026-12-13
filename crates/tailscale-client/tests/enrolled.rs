@@ -94,6 +94,16 @@ fn local_intent_denied() {
 #[test]
 #[ignore = "requires isolated enrolled fixture with explicit operator"]
 fn local_intent_roundtrip() {
+    // Fixture-only read of existing preferences. Do not print raw values.
+    fn preferences() -> serde_json::Value {
+        let output = std::process::Command::new("/usr/bin/tailscale")
+            .args(["debug", "localapi", "GET", "prefs"])
+            .output()
+            .expect("fixture preferences");
+        assert!(output.status.success(), "fixture preference read");
+        serde_json::from_slice(&output.stdout).expect("fixture preference JSON")
+    }
+    let before_prefs = preferences();
     let before = CliStatus.inventory().unwrap().unwrap();
     request_local_intent(LocalIntent::Disable, BackendState::Running).expect("disable request");
     wait_for(BackendState::Stopped);
@@ -103,7 +113,25 @@ fn local_intent_roundtrip() {
     let after = CliStatus.inventory().unwrap().unwrap();
     assert!(before.local.id == after.local.id && before.tailnet_id == after.tailnet_id);
     assert_eq!(after.peers.len(), 1);
+    let after_prefs = preferences();
+    for key in [
+        "ControlURL",
+        "Hostname",
+        "OperatorUser",
+        "CorpDNS",
+        "RouteAll",
+        "RunSSH",
+        "AdvertiseRoutes",
+        "AdvertiseTags",
+        "ExitNodeID",
+        "ExitNodeIP",
+        "NetfilterMode",
+        "ProfileName",
+    ] {
+        assert!(before_prefs[key] == after_prefs[key], "preference changed: {key}");
+    }
     println!("Local intent: disconnected and reconnected without reenrollment");
+    println!("Existing connection preferences preserved: PASS");
 }
 
 #[test]
