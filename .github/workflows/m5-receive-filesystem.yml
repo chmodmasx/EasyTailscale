@@ -1,7 +1,7 @@
 name: M5 safe local receive filesystem
 on:
   push:
-    branches: ['development/m5-receive-filesystem', 'development/integration-candidate']
+    branches: ['development/m5-receive-filesystem', 'development/integration-candidate', 'development/m5-send-filesystem', 'development/m5-receive-cancel']
     paths:
       - 'crates/file-transfer/**'
       - 'Cargo.lock'

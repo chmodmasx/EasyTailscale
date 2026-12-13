@@ -46,3 +46,7 @@ Run 49044335695 passed both KDE and GTK jobs with exact local synthetic file and
 ## Sixth candidate: local receive filesystem safety
 
 Independent run 49044854617 passed pinned formatting, Clippy and unprivileged tests on Ubuntu 24.04 and 26.04 (4be0014). Merge only the six reviewed filesystem feature paths; the local sink is opt-in, descriptor-anchored, non-overwriting, and never deletes a daemon inbox entry. It stages anonymous files with exact size and sync before linking, rejects changed directories and symlink paths, and reports uncertain durability separately. Unsupported O_TMPFILE/openat2/procfs cases fail closed. This is a local filesystem prerequisite, not a production transport, inbox cleanup or UI claim. Keep the product's default feature graph and existing Wayland-only build unchanged. Regression gates are required on this merge.
+
+## Seventh candidate: local send and cancellable receive
+
+Independent Ubuntu 24.04/26.04 matrix runs 49058136240 and 49058105074 both passed pinned Rustfmt, dependency-free default graph, Clippy and isolated filesystem tests. Integrate descriptor-bound regular-file send sources and cooperative cancellation of anonymous local receive staging. No production daemon transport is enabled; profile atomicity, reader deadlines, exact transport acknowledgment and safe inbox cleanup remain separate obligations. No new dependencies or default feature activation.
