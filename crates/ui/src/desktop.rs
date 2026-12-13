@@ -193,7 +193,9 @@ fn update(
         && state.page == model::Page::Enrollment
         && matches!(
             message,
-            Message::Navigate(model::Page::Devices | model::Page::Diagnostics | model::Page::Transfers)
+            Message::Navigate(
+                model::Page::Devices | model::Page::Diagnostics | model::Page::Transfers
+            )
         );
     let pending_finished = !state.preview
         && state.page == model::Page::Devices

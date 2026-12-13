@@ -122,7 +122,10 @@ impl Demo {
             && !self.reading
             && !self.pending.busy()
             && !self.action.busy()
-            && matches!(self.page, Page::Devices | Page::Diagnostics | Page::Transfers)
+            && matches!(
+                self.page,
+                Page::Devices | Page::Diagnostics | Page::Transfers
+            )
     }
 
     pub fn begin_read(&mut self) -> bool {
@@ -138,7 +141,9 @@ impl Demo {
 
     pub fn can_event_read(&self) -> bool {
         match self.page {
-            Page::Devices | Page::Diagnostics | Page::Transfers => self.can_begin_read() && !self.action.confirming(),
+            Page::Devices | Page::Diagnostics | Page::Transfers => {
+                self.can_begin_read() && !self.action.confirming()
+            }
             Page::Enrollment => {
                 !self.preview
                     && !self.reading
@@ -242,7 +247,8 @@ impl Demo {
             }
             Message::Navigate(page)
                 if (self.preview && page != Page::Transfers)
-                    || (!self.preview && matches!(page, Page::Devices | Page::Diagnostics | Page::Transfers)
+                    || (!self.preview
+                        && matches!(page, Page::Devices | Page::Diagnostics | Page::Transfers)
                         && !self.action.busy()) =>
             {
                 if !self.preview {
